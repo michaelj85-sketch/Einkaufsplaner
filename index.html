@@ -113,6 +113,8 @@ footer .hint{margin:0;flex:1 1 280px}
 .inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .inline select,.inline input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .inline select{flex:1 1 160px;min-width:0}
+footer .backup{flex:1 1 100%;margin:0 0 4px}
+footer .backup.warn{color:var(--warn);font-weight:600}
 [hidden]{display:none!important}
 @media print{
   body{background:#fff;color:#000}
@@ -219,6 +221,7 @@ footer .hint{margin:0;flex:1 1 280px}
   </section>
 
   <footer>
+    <p class="hint backup" id="backupInfo" role="status"></p>
     <p class="hint">Deine Daten bleiben in diesem Browser gespeichert. Sichere sie ab und zu in eine Datei, damit nichts verloren geht.</p>
     <button class="btn small" id="export" type="button">Daten sichern</button>
     <button class="btn small" id="import" type="button">Daten laden</button>
@@ -359,13 +362,31 @@ footer .hint{margin:0;flex:1 1 280px}
     try{
       var d=JSON.parse(localStorage.getItem(KEY));
       if(d&&Array.isArray(d.meals)&&Array.isArray(d.ingredients)){
-        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{}};
-        normSort();normStock();return;
+        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{},modified:d.modified||0,lastExport:d.lastExport||0};
+        normSort();normStock();lastSig=dataSig();return;
       }
     }catch(e){}
-    seed();save();
+    seed();lastSig=dataSig();persist();
   }
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  // Zeitpunkt der letzten Änderung an Gerichten, Zutaten und Vorrat (Auswahl, Haken und Sortierung zählen nicht)
+  var lastSig="";
+  function dataSig(){return JSON.stringify([state.meals,state.ingredients,state.stock])}
+  function save(){
+    var sg=dataSig();
+    if(sg!==lastSig){lastSig=sg;state.modified=Date.now()}
+    persist();
+  }
+  function fmtDT(t){return new Date(t).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})}
+  function renderBackupInfo(){
+    var el=$("#backupInfo"); if(!el)return;
+    var m=state.modified||0, x=state.lastExport||0, t=[], unsaved=m>x;
+    if(m)t.push("Letzte Änderung: "+fmtDT(m)+".");
+    t.push(x?"Letzte Sicherung: "+fmtDT(x)+".":"Von diesem Gerät wurde noch nichts gesichert.");
+    if(unsaved)t.push("Es gibt ungesicherte Änderungen. Tippe unten auf „Daten sichern“.");
+    el.textContent=t.join(" ");
+    el.className="hint backup"+(unsaved?" warn":"");
+  }
 
   function ingMap(){
     var m={};
@@ -535,6 +556,7 @@ footer .hint{margin:0;flex:1 1 280px}
     render();
   }
   function render(){
+    renderBackupInfo();
     renderNames();
     syncSortSelects();
     if(tab==="shop"){renderPick();renderList()}
@@ -1017,10 +1039,13 @@ footer .hint{margin:0;flex:1 1 280px}
 
   // Sichern, Laden, Zurücksetzen
   $("#export").addEventListener("click",function(){
-    var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    var now=Date.now();
+    var ex={meals:state.meals,ingredients:state.ingredients,qty:state.qty,done:state.done,sort:state.sort,stock:state.stock,savedAt:now};
+    var blob=new Blob([JSON.stringify(ex,null,2)],{type:"application/json"});
     var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="einkaufsplaner-daten.json";
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+    state.lastExport=now;persist();renderBackupInfo();
   });
   $("#import").addEventListener("click",function(){$("#file").click()});
   $("#file").addEventListener("change",function(e){
@@ -1030,9 +1055,15 @@ footer .hint{margin:0;flex:1 1 280px}
       try{
         var d=JSON.parse(r.result);
         if(!d||!Array.isArray(d.meals)||!Array.isArray(d.ingredients)) throw new Error("format");
-        if(!confirm("Aktuelle Daten durch die Datei ersetzen?")) return;
+        var m=state.modified||0, w=[];
+        if(d.savedAt&&m&&d.savedAt<m)w.push("ACHTUNG: Die Datei ist älter als deine aktuellen Daten.\nDatei gesichert: "+fmtDT(d.savedAt)+"\nDeine letzte Änderung: "+fmtDT(m)+"\nBeim Laden gehen die neueren Änderungen verloren.");
+        else if(m>(state.lastExport||0))w.push("ACHTUNG: Auf diesem Gerät gibt es Änderungen ("+fmtDT(m)+"), die noch nicht gesichert wurden. Beim Laden gehen sie verloren.");
+        if(!d.savedAt)w.push("Hinweis: Die Datei hat keinen Zeitstempel (ältere Sicherung). Ich kann nicht prüfen, ob sie aktuell ist.");
+        if(!confirm((w.length?w.join("\n\n")+"\n\n":"")+"Aktuelle Daten durch die Datei ersetzen?")) return;
         state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{}};
-        normSort();normStock();save();render();
+        var t=d.savedAt||Date.now();
+        state.modified=t;state.lastExport=t;
+        normSort();normStock();lastSig=dataSig();persist();render();
       }catch(err){alert("Die Datei konnte nicht gelesen werden.")}
     };
     r.readAsText(f);e.target.value="";
