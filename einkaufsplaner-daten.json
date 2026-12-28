@@ -1,0 +1,893 @@
+{
+  "meals": [
+    {
+      "id": "s3",
+      "name": "Spaghetti Bolognese",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Spaghetti",
+          "a": 250,
+          "u": "g"
+        }
+      ],
+      "src": {
+        "label": "Herstellerangabe laut Knuspr-Shop",
+        "url": "https://www.knuspr.de/4442-maggi-fix-fuer-spaghetti-bolognese"
+      }
+    },
+    {
+      "id": "mmv466rg4rpua",
+      "name": "Kartoffelgratin",
+      "items": [
+        {
+          "n": "Kartoffeln",
+          "a": 500,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 50,
+          "u": "ml"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv467wm8c9nc",
+      "name": "Bolognese-Gratin",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Penne",
+          "a": 150,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46bvssptsc",
+      "name": "Currywurst",
+      "items": [
+        {
+          "n": "Bratwurst",
+          "a": 2,
+          "u": "Stück"
+        },
+        {
+          "n": "Pommes",
+          "a": 200,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46d2pwjmkb",
+      "name": "Schinken-Hack-Röllchen",
+      "items": [
+        {
+          "n": "Gekochter Schinken",
+          "a": 1,
+          "u": "Packung"
+        },
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 50,
+          "u": "ml"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46edgijnzs",
+      "name": "Ofenkartoffeln mit Hackfleisch",
+      "items": [
+        {
+          "n": "Kartoffeln",
+          "a": 500,
+          "u": "g"
+        },
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "ml"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46futqm7da",
+      "name": "Ofen-Spirelli",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Spirelli",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Saure Sahne",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46h004o2mo",
+      "name": "Ofen-Tortellini",
+      "items": [
+        {
+          "n": "Tortellini",
+          "a": 400,
+          "u": "g"
+        },
+        {
+          "n": "Gekochter Schinken",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "ml"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46i0jlyerc",
+      "name": "Mac & Cheese",
+      "items": [
+        {
+          "n": "Penne",
+          "a": 500,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 150,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 150,
+          "u": "ml"
+        }
+      ]
+    },
+    {
+      "id": "mmv46jo1nhvgd",
+      "name": "Makkaroni-Lasagne",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 200,
+          "u": "g"
+        },
+        {
+          "n": "Makkaroni",
+          "a": 150,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 50,
+          "u": "ml"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46kwi7gl4c",
+      "name": "Nudel-Schinken-Gratin",
+      "items": [
+        {
+          "n": "Penne",
+          "a": 125,
+          "u": "g"
+        },
+        {
+          "n": "Schinkenwürfel",
+          "a": 125,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "ml"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46m6ftqxsq",
+      "name": "Ofen-Makkaroni",
+      "items": [
+        {
+          "n": "Makkaroni",
+          "a": 150,
+          "u": "g"
+        },
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 300,
+          "u": "g"
+        },
+        {
+          "n": "Saure Sahne",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv46s5blzcle",
+      "name": "Spaghetti Tomate Mozzarella",
+      "items": [
+        {
+          "n": "Spaghetti",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv4c8vdizcz7",
+      "name": "Chili con Carne",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 200,
+          "u": "g"
+        },
+        {
+          "n": "Bohnen",
+          "a": 200,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv4cabhipxzd",
+      "name": "Wikingertopf",
+      "items": [
+        {
+          "n": "Erbsen & Möhrchen",
+          "a": 600,
+          "u": "g"
+        },
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 300,
+          "u": "g"
+        },
+        {
+          "n": "Reis",
+          "a": 1,
+          "u": "Portion"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "ml"
+        }
+      ]
+    },
+    {
+      "id": "mmv4cbq1j34gg",
+      "name": "Spaghetti Carbonara",
+      "items": [
+        {
+          "n": "Spaghetti",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Schinkenwürfel",
+          "a": 50,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 50,
+          "u": "ml"
+        }
+      ]
+    },
+    {
+      "id": "mmv4ce7a8586y",
+      "name": "Hackbällchen Toskana",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 350,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Mozzarella",
+          "a": 1,
+          "u": "Stück"
+        }
+      ]
+    },
+    {
+      "id": "mmv5on1lxjuy6",
+      "name": "Köttbullar",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 400,
+          "u": "g"
+        },
+        {
+          "n": "Champignons",
+          "a": 150,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "ml"
+        }
+      ]
+    },
+    {
+      "id": "mmv5oodc7j8o6",
+      "name": "Spirellitopf",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Spirelli",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Erbsen & Möhrchen",
+          "a": 250,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv5oqav6wld4",
+      "name": "Ofen-Bällchen mit Gouda",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 400,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 150,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv5oursogz8v",
+      "name": "Nudel-Hackfleisch-Gratin",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Spirelli",
+          "a": 250,
+          "u": "g"
+        },
+        {
+          "n": "Schlagsahne",
+          "a": 100,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 50,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv5ovj83nztn",
+      "name": "Maultaschen",
+      "items": [
+        {
+          "n": "Gemischtes Hackfleisch",
+          "a": 500,
+          "u": "g"
+        },
+        {
+          "n": "Mehl",
+          "a": 300,
+          "u": "g"
+        },
+        {
+          "n": "Zwiebelsuppe",
+          "a": 1,
+          "u": "Stück"
+        }
+      ]
+    },
+    {
+      "id": "mmv5oxyqiiikd",
+      "name": "Frikandeln",
+      "items": [
+        {
+          "n": "Frinkandel",
+          "a": 2.5,
+          "u": "Stück"
+        },
+        {
+          "n": "Pommes",
+          "a": 200,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv5ozfj3tl22",
+      "name": "Hühnerfrikassee",
+      "items": [
+        {
+          "n": "Reis",
+          "a": 1,
+          "u": "Portion"
+        },
+        {
+          "n": "Hühnerfrikassee",
+          "a": 1,
+          "u": "Packung"
+        }
+      ]
+    },
+    {
+      "id": "mmv5p1n6e1j5v",
+      "name": "Königsberger Klopse",
+      "items": [
+        {
+          "n": "Königsberger Klopse",
+          "a": 1,
+          "u": "Stück"
+        },
+        {
+          "n": "Kartoffelpürree",
+          "a": 1,
+          "u": "Stück"
+        },
+        {
+          "n": "Milch",
+          "a": 200,
+          "u": "ml"
+        }
+      ]
+    },
+    {
+      "id": "mmv5p48ezb9q9",
+      "name": "Fischstäbchen",
+      "items": [
+        {
+          "n": "Fischstäbchen",
+          "a": 5,
+          "u": "Stück"
+        },
+        {
+          "n": "Pommes",
+          "a": 200,
+          "u": "g"
+        }
+      ]
+    },
+    {
+      "id": "mmv60fw6q69se",
+      "name": "Käsespätzle",
+      "items": [
+        {
+          "n": "Spätzle",
+          "a": 500,
+          "u": "g"
+        },
+        {
+          "n": "Käse",
+          "a": 100,
+          "u": "g"
+        }
+      ]
+    }
+  ],
+  "ingredients": [
+    {
+      "name": "Gemischtes Hackfleisch",
+      "price": 7.98,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Spaghetti",
+      "price": 1.38,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Bratwurst",
+      "price": 1.17,
+      "unit": "Stück",
+      "gpp": 0
+    },
+    {
+      "name": "Gekochter Schinken",
+      "price": 7.45,
+      "unit": "kg",
+      "gpp": 0,
+      "packSize": 200,
+      "packPortions": 0
+    },
+    {
+      "name": "Käse",
+      "price": 7.16,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Penne",
+      "price": 1.38,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Schlagsahne",
+      "price": 2.95,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Spirelli",
+      "price": 1.38,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Tortellini",
+      "price": 5.96,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Rinderhackfleisch",
+      "price": 7.98,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Saure Sahne",
+      "price": 2.95,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Makkaroni",
+      "price": 2.58,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Kartoffeln",
+      "price": 1.16,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Erbsen & Möhrchen",
+      "price": 3.38,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Mais",
+      "price": 4.26,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Bohnen",
+      "price": 3.73,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Champignons",
+      "price": 5,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Hühnersuppe",
+      "price": 2.36,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Linsensuppe",
+      "price": 2.36,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Erbsensuppe",
+      "price": 2.24,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Ravioli",
+      "price": 2.24,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Pizza (TK)",
+      "price": 1.33,
+      "unit": "Stück",
+      "gpp": 0
+    },
+    {
+      "name": "Fischstäbchen",
+      "price": 0.2,
+      "unit": "Stück",
+      "gpp": 0
+    },
+    {
+      "name": "Chickennuggets",
+      "price": 7.99,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Chickenwings",
+      "price": 6.25,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Cordon Bleu",
+      "price": 8.94,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Frikandeln",
+      "price": 8.54,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Fleischkroketten",
+      "price": 8.89,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Schnitzel",
+      "price": 8.39,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Pommes",
+      "price": 1.69,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Kroketten",
+      "price": 2.25,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Rösti",
+      "price": 2.25,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Wedges",
+      "price": 2.25,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Schinkenwürfel",
+      "price": 9.16,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Mozzarella",
+      "price": 0.85,
+      "unit": "Stück",
+      "gpp": 125
+    },
+    {
+      "name": "Reis",
+      "price": 3.98,
+      "unit": "kg",
+      "gpp": 125,
+      "packSize": 500,
+      "packPortions": 4
+    },
+    {
+      "name": "Mehl",
+      "price": 0.59,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Zwiebelsuppe",
+      "price": 0.99,
+      "unit": "kg",
+      "gpp": 0
+    },
+    {
+      "name": "Frinkandel",
+      "price": 0.6,
+      "unit": "Stück",
+      "gpp": 0
+    },
+    {
+      "name": "Hühnerfrikassee",
+      "price": 5.98,
+      "unit": "kg",
+      "gpp": 0,
+      "packSize": 450,
+      "packPortions": 1
+    },
+    {
+      "name": "Kartoffelpürree",
+      "price": 0.43,
+      "unit": "Stück",
+      "gpp": 0
+    },
+    {
+      "name": "Milch",
+      "price": 0.85,
+      "unit": "l",
+      "gpp": 0
+    },
+    {
+      "name": "Königsberger Klopse",
+      "price": 2.49,
+      "unit": "Stück",
+      "gpp": 0
+    },
+    {
+      "name": "Spätzle",
+      "price": 3.78,
+      "unit": "kg",
+      "gpp": 0,
+      "packSize": 500,
+      "packPortions": 0
+    }
+  ],
+  "qty": {
+    "mmv46d2pwjmkb": 2,
+    "mmv46edgijnzs": 1,
+    "mmv46futqm7da": 2,
+    "mmv46h004o2mo": 2,
+    "mmv46i0jlyerc": 1,
+    "mmv46m6ftqxsq": 3,
+    "mmv46jo1nhvgd": 2,
+    "mmv5oodc7j8o6": 4,
+    "mmv46kwi7gl4c": 4,
+    "mmv467wm8c9nc": 2,
+    "mmv4ce7a8586y": 1,
+    "mmv46s5blzcle": 4,
+    "mmv60fw6q69se": 4,
+    "s3": 4,
+    "mmv4cbq1j34gg": 1,
+    "mmv5on1lxjuy6": 7,
+    "mmv5oqav6wld4": 3,
+    "mmv4cabhipxzd": 1,
+    "mmv4c8vdizcz7": 4
+  },
+  "done": {
+    "bohnen": 1,
+    "champignons": 1,
+    "erbsen & möhrchen": 1,
+    "gekochter schinken": 1,
+    "mozzarella": 1
+  },
+  "sort": {
+    "pick": "alpha",
+    "meals": "alpha",
+    "list": "alpha",
+    "ings": "alpha"
+  }
+}

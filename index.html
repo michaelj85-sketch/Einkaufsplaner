@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1c6b57">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Einkaufsplaner</title>
+<style>
+:root{
+  --bg:#f4f6f1; --surface:#ffffff; --ink:#1c2822; --muted:#596860; --line:#d9e0d6;
+  --accent:#1c6b57; --accent-ink:#ffffff; --soft:#e3efe8; --warn:#8a5a00; --warn-bg:#fbf1da;
+  --danger:#b3261e; --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111613; --surface:#1a211d; --ink:#e7eee9; --muted:#9aa9a1; --line:#2b3731;
+    --accent:#5fc2a5; --accent-ink:#08201a; --soft:#1f3129; --warn:#e8c06a; --warn-bg:#2f2814;
+    --danger:#ff9d94;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:12px}
+h1{font-size:1.9rem;line-height:1.15;margin:0;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin:0 0 12px}
+.lead{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:16px 0 20px;overflow-x:auto}
+.tab{padding:10px 16px;border:0;background:none;border-bottom:3px solid transparent;
+  font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:var(--radius);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.small{padding:5px 10px;font-weight:500;font-size:.9rem}
+.btn.danger{color:var(--danger)}
+.layout{display:grid;gap:24px;grid-template-columns:1fr}
+@media (min-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr) minmax(0,.95fr);align-items:start}
+  .panel-list{position:sticky;top:16px}
+}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.tools input[type=search]{flex:1 1 180px;min-width:0;padding:10px 12px;border:1px solid var(--line);
+  border-radius:var(--radius);background:var(--surface)}
+.sortlb{display:inline-flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted);white-space:nowrap}
+.sortsel{padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:.9rem}
+.cards{display:grid;gap:10px}
+.card{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:14px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.card.on{border-color:var(--accent);background:linear-gradient(0deg,var(--soft),var(--soft)),var(--surface)}
+.card h3{margin:0;font-size:1.05rem}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+.cost{font-variant-numeric:tabular-nums}
+.sub.miss{color:var(--warn)}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700;font-size:1.1rem}
+.step span{min-width:2.4em;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.empty{color:var(--muted);padding:18px;border:1px dashed var(--line);border-radius:var(--radius)}
+.panel-list,.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.listhead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.items{list-style:none;margin:0;padding:0}
+.items li{border-bottom:1px solid var(--line)}
+.items li:last-child{border-bottom:0}
+.items label{display:flex;gap:10px;padding:9px 0;cursor:pointer;align-items:flex-start}
+.items input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none}
+.items .txt{flex:1;min-width:0}
+.items .amt{font-weight:700}
+.items .from{display:block;color:var(--muted);font-size:.8rem}
+.items .pack{display:block;color:var(--accent);font-size:.8rem;font-weight:600}
+.items .price{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-size:.95rem}
+.items .price.miss{color:var(--warn);font-size:.8rem}
+.items input:checked ~ .txt{text-decoration:line-through;color:var(--muted)}
+.total{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-top:12px;padding-top:12px;border-top:2px solid var(--line);font-weight:700}
+.total small{display:block;font-weight:400;color:var(--warn);font-size:.8rem;text-align:right}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.status{min-height:1.4em;font-size:.9rem;color:var(--accent);margin-top:8px}
+.note{margin-top:14px;font-size:.85rem;color:var(--muted)}
+.meal{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.meal h3{margin:0;font-size:1.05rem}
+.meal .ing{margin:6px 0 0;font-size:.92rem}
+.meal .btns{display:flex;gap:6px;align-items:start}
+dialog input,dialog select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+fieldset{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:14px 0 0;min-width:0}
+legend{font-weight:700;font-size:.9rem;padding:0 6px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.fgrid .span2{grid-column:1/-1}
+.fgrid label{display:block;margin-bottom:3px;font-size:.88rem;font-weight:600}
+@media (max-width:460px){.fgrid{grid-template-columns:1fr}}
+.derived{margin:10px 0 0;font-size:.9rem;color:var(--accent);font-weight:600;min-height:1.3em}
+.hint{font-size:.85rem;color:var(--muted);margin:4px 0 12px}
+h3.sec{margin:22px 0 8px;font-size:1rem}
+.sechead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:22px 0 8px}
+.sechead h3{margin:0;font-size:1rem}
+dialog{border:1px solid var(--line);border-radius:12px;padding:20px;max-width:640px;width:calc(100% - 24px);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog label.f{display:block;margin:0 0 4px;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 104px 36px;gap:6px;margin-bottom:6px}
+.row .x{border:1px solid var(--line);background:var(--surface);border-radius:8px;cursor:pointer;font-weight:700}
+.err{color:var(--danger);font-size:.9rem;margin-top:8px;min-height:1.3em}
+.dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+footer .hint{margin:0;flex:1 1 280px}
+.gh{margin:14px 0 4px;font-size:.9rem;color:var(--muted);font-weight:700}
+.items .cov{padding:8px 0;color:var(--muted)}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.inline select,.inline input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.inline select{flex:1 1 160px;min-width:0}
+[hidden]{display:none!important}
+@media print{
+  body{background:#fff;color:#000}
+  .tabs,header .lead,.tools,.panel-meals,.actions,.status,.note,footer,.step button,.sortlb{display:none!important}
+  .layout{display:block}
+  .panel-list{border:0;padding:0;position:static}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Einkaufsplaner</h1>
+      <p class="lead">Gerichte auswählen, Anzahl angeben, und du siehst, was du kaufen musst und was es kostet.</p>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Bereiche">
+    <button class="tab" role="tab" data-tab="shop" aria-selected="true">Einkaufen</button>
+    <button class="tab" role="tab" data-tab="stock" aria-selected="false">Vorrat</button>
+    <button class="tab" role="tab" data-tab="meals" aria-selected="false">Gerichte</button>
+    <button class="tab" role="tab" data-tab="ings" aria-selected="false">Zutaten und Preise</button>
+  </nav>
+
+  <!-- Einkaufen -->
+  <section id="v-shop">
+    <div class="layout">
+      <div class="panel-meals">
+        <h2>Gerichte</h2>
+        <div class="tools">
+          <input type="search" id="q" placeholder="Gericht suchen" aria-label="Gericht suchen">
+          <span class="sortslot" data-sort="pick"></span>
+        </div>
+        <p class="hint" id="pickSortHint" hidden>Beim Sortieren nach Preis zählt der Preis pro Portion, bei Gerichten ohne Portionsangabe der Preis pro Gericht.</p>
+        <div class="cards" id="pick"></div>
+      </div>
+      <div class="panel-list" id="liste">
+        <div class="listhead">
+          <h2 style="margin:0">Einkaufsliste</h2>
+          <span class="sortslot" data-sort="list"></span>
+        </div>
+        <div id="listSummary" class="sub"></div>
+        <div id="list"></div>
+        <div class="actions">
+          <button class="btn primary" id="copy" type="button">Liste kopieren</button>
+          <button class="btn" id="print" type="button">Drucken</button>
+          <button class="btn" id="clear" type="button">Auswahl leeren</button>
+        </div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <p class="note">Die Kosten sind eine Schätzung auf Basis deiner Preise. Esslöffel und Teelöffel zählen als 15 bzw. 5 g oder ml, Milliliter wie Gramm.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vorrat -->
+  <section id="v-stock" hidden>
+    <h2>Vorrat</h2>
+    <p class="hint">Trage ein, was du zuhause hast. Die Einkaufsliste zieht den Vorrat von dem ab, was du für die gewählten Gerichte brauchst. Beispiel: Du planst ein Gericht 4-mal und brauchst dafür 8 Bratwürste, hast aber 5 da. Dann stehen nur noch 3 auf der Liste.</p>
+    <div class="layout">
+      <div>
+        <div class="tools">
+          <h3 class="sec" style="margin:0;flex:1">Zutaten im Vorrat</h3>
+          <button class="btn primary" data-act="newStock" type="button">Zutat hinzufügen</button>
+        </div>
+        <div class="cards" id="stockIng"></div>
+      </div>
+      <div>
+        <h3 class="sec" style="margin-top:0">Gerichte im Vorrat</h3>
+        <p class="hint">Zum Beispiel die Fix-Produkte, die du schon zuhause hast. Die Zutaten für das Gericht werden trotzdem eingekauft, nur das Gericht selbst steht dann seltener auf der Liste.</p>
+        <div class="inline">
+          <select id="stockMealSel" aria-label="Gericht"></select>
+          <input type="text" id="stockMealCnt" inputmode="numeric" value="1" style="width:70px" aria-label="Anzahl">
+          <button class="btn" data-act="addStockMeal" type="button">Hinzufügen</button>
+        </div>
+        <div class="cards" id="stockMeals"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gerichte -->
+  <section id="v-meals" hidden>
+    <div class="tools">
+      <h2 style="margin:0;flex:1">Gerichtedatenbank</h2>
+      <span class="sortslot" data-sort="meals"></span>
+      <button class="btn primary" data-act="newMeal" type="button">Neues Gericht</button>
+    </div>
+    <p class="hint">Trage die Zutaten so ein, wie sie für das Gericht einmal gekocht gebraucht werden. Mit der Anzahl der Portionen siehst du die Kosten pro Portion und kannst Gerichte besser vergleichen. Beim Sortieren nach Preis zählt der Preis pro Portion, bei Gerichten ohne Portionsangabe der Preis pro Gericht.</p>
+    <div class="cards" id="mealList"></div>
+  </section>
+
+  <!-- Zutaten -->
+  <section id="v-ings" hidden>
+    <div class="tools">
+      <h2 style="margin:0;flex:1">Zutatendatenbank</h2>
+      <span class="sortslot" data-sort="ings"></span>
+      <button class="btn primary" data-act="newIng" type="button">Neue Zutat</button>
+    </div>
+    <p class="hint">Hinterlege Preise pro kg, Liter oder Stück. Optional kannst du Packungsangaben ergänzen. Dann kannst du in Gerichten mit „Portion“ und „Packung“ rechnen, und die Einkaufsliste zeigt dir, wie viele Packungen du kaufen musst. Kilopreis und Packungspreis hängen zusammen: Trägst du einen davon ein, rechnet die Seite den anderen aus.</p>
+    <p class="hint" id="ingSortHint" hidden>Beim Sortieren nach Preis stehen kg- und Liter-Preise zuerst, Stückpreise danach.</p>
+    <div id="missingBox"></div>
+    <h3 class="sec">Gespeicherte Zutaten</h3>
+    <div class="cards" id="ingList"></div>
+  </section>
+
+  <footer>
+    <p class="hint">Deine Daten bleiben in diesem Browser gespeichert. Sichere sie ab und zu in eine Datei, damit nichts verloren geht.</p>
+    <button class="btn small" id="export" type="button">Daten sichern</button>
+    <button class="btn small" id="import" type="button">Daten laden</button>
+    <button class="btn small danger" id="reset" type="button">Alles zurücksetzen</button>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+  </footer>
+</div>
+
+<datalist id="ingNames"></datalist>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle">Gericht</h2>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;margin-bottom:14px">
+    <div><label class="f" for="mName">Titel</label><input type="text" id="mName" placeholder="z. B. Spaghetti Bolognese"></div>
+    <div><label class="f" for="mPort">Portionen</label><input type="text" id="mPort" inputmode="numeric" placeholder="optional"></div>
+  </div>
+  <label class="f">Zutaten</label>
+  <div id="rows"></div>
+  <button class="btn small" id="addRow" type="button">Zutat hinzufügen</button>
+  <p class="hint" style="margin-top:10px">Zutaten, die noch nicht in der Zutatendatenbank stehen, kommen trotzdem auf die Einkaufsliste. Nur der Preis fehlt dann. „Portion“ und „Packung“ funktionieren, sobald bei der Zutat Packungsinhalt und Portionen eingetragen sind.</p>
+  <div class="err" id="mErr" role="alert"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="mCancel" type="button">Abbrechen</button>
+    <button class="btn primary" id="mSave" type="button">Gericht speichern</button>
+  </div>
+</dialog>
+
+<dialog id="idlg">
+  <h2 id="idTitle">Zutat</h2>
+  <div class="fgrid">
+    <div class="span2"><label for="iName">Name</label><input type="text" id="iName" placeholder="z. B. Reis"></div>
+  </div>
+  <fieldset>
+    <legend>Preis</legend>
+    <div class="fgrid">
+      <div><label for="iUnit">Preis gilt pro</label>
+        <select id="iUnit"><option value="kg">kg</option><option value="l">Liter</option><option value="Stück">Stück</option></select></div>
+      <div><label for="iPrice" id="lbPrice">Preis pro kg in €</label><input type="text" id="iPrice" inputmode="decimal" placeholder="z. B. 3,98"></div>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Packung (optional)</legend>
+    <div class="fgrid">
+      <div><label for="iSize" id="lbSize">Packungsinhalt in g</label><input type="text" id="iSize" inputmode="decimal" placeholder="z. B. 500"></div>
+      <div><label for="iPackPrice">Packungspreis in €</label><input type="text" id="iPackPrice" inputmode="decimal" placeholder="z. B. 1,99"></div>
+      <div><label for="iPortions">Portionen pro Packung</label><input type="text" id="iPortions" inputmode="decimal" placeholder="z. B. 4"></div>
+      <div><label for="iGpp">Gewicht pro Stück in g</label><input type="text" id="iGpp" inputmode="decimal" placeholder="z. B. 125"></div>
+    </div>
+    <p class="hint" style="margin:10px 0 0">Kilopreis und Packungspreis musst du nicht beide eintragen. Gib den Packungsinhalt und einen der beiden Preise an, den anderen berechnet die Seite.</p>
+    <p class="derived" id="iDerived" aria-live="polite"></p>
+  </fieldset>
+  <div class="err" id="iErr" role="alert"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="iCancel" type="button">Abbrechen</button>
+    <button class="btn primary" id="iSave" type="button">Zutat speichern</button>
+  </div>
+</dialog>
+
+<dialog id="sdlg">
+  <h2 id="sdTitle">Vorrat</h2>
+  <div class="fgrid">
+    <div class="span2"><label for="sName">Zutat</label><input type="text" id="sName" list="ingNames" placeholder="z. B. Bratwurst"></div>
+    <div><label for="sAmount">Menge</label><input type="text" id="sAmount" inputmode="decimal" placeholder="z. B. 5"></div>
+    <div><label for="sUnit">Einheit</label><select id="sUnit"></select></div>
+  </div>
+  <p class="hint" style="margin-top:10px">Nimm am besten dieselbe Einheit, in der die Gerichte die Zutat brauchen. „Portion“ und „Packung“ funktionieren, wenn bei der Zutat Packungsangaben hinterlegt sind.</p>
+  <div class="err" id="sErr" role="alert"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="sCancel" type="button">Abbrechen</button>
+    <button class="btn primary" id="sSave" type="button">Speichern</button>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  "use strict";
+
+  var KEY="einkaufsplaner.v1";
+  var UNITS=["g","kg","ml","l","EL","TL","Stück","Portion","Packung"];
+  var SORTS=[["alpha","Alphabetisch"],["priceAsc","Preis aufsteigend"],["priceDesc","Preis absteigend"]];
+
+  // Startdaten aus Herstellerangaben (ohne Öl, Wasser, Salz und Pfeffer)
+  var REWE="Herstellerangabe laut REWE-Shop", KNU="Herstellerangabe laut Knuspr-Shop";
+  var SEED=[
+    ["Senf-Eier",[["Eier",4,"Stück"],["Milch",200,"ml"],["Senf",2,"EL"]],"maggi.de","https://www.maggi.de/produkte/maggi-fix-senf-eier"],
+    ["Spaghetti Rahm-Spinat",[["TK-Rahmspinat",450,"g"],["Spaghetti",250,"g"],["Geriebener Parmesan",30,"g"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-fuer-spaghetti-rahm-spinat-31g/2554073"],
+    ["Pasta-Schinken-Gratin",[["Nudeln",125,"g"],["Gekochter Schinken",100,"g"],["Schlagsahne",100,"ml"],["Geriebener Käse",50,"g"]],KNU,"https://www.knuspr.de/en-DE/4443-maggi-fix-for-pasta-ham-gratin"],
+    ["Spaghetti Bolognese",[["Gemischtes Hackfleisch",200,"g"],["Spaghetti",250,"g"]],KNU,"https://www.knuspr.de/4442-maggi-fix-fuer-spaghetti-bolognese"],
+    ["Spaghetti Bolognese Tradizionale",[["Rinderhackfleisch",200,"g"],["Spaghetti",250,"g"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-spaghetti-bolognese-tradizionale-40g/9467942"],
+    ["Rahm-Champignons",[["Champignons",300,"g"],["Butter",10,"g"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-rahm-champignons-36g/8567978"],
+    ["Champignon Rahm-Hähnchen",[["Hähnchenbrustfilet",3,"Stück"],["Champignons",300,"g"],["Schlagsahne",150,"ml"],["Zwiebeln",1,"Stück"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-fuer-champignon-rahm-haehnchen-36g/2336682"],
+    ["Rahm-Medaillons Züricher Art",[["Schweinefilet",450,"g"],["Champignons",200,"g"],["Schlagsahne",100,"ml"],["Frühlingszwiebeln",2,"Stück"]],REWE,"https://www.rewe.de/shop/p/maggi-rahm-medaillons-zuericher-art-37g/8737298"],
+    ["Rustikales Filet-Pfännchen",[["Schweinefilet",600,"g"],["Champignons",200,"g"],["Frühstücksspeck-Scheiben",6,"Stück"],["Zwiebeln",2,"Stück"],["Schlagsahne",100,"ml"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-fuer-rustikales-filet-pfaennchen-33g/2732798"],
+    ["Gratinierte Schweinemedaillons",[["Schweinefilet",600,"g"],["Champignons",250,"g"],["Schlagsahne",100,"ml"],["Geriebener Käse",50,"g"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-fuer-gratinierte-schweinemedaillons-42g/2292993"],
+    ["Gefüllte Champignons",[["Champignons",600,"g"],["Kirschtomaten",400,"g"],["Babyspinat",200,"g"],["Frischkäse",100,"g"]],REWE,"https://www.rewe.de/shop/p/maggi-fix-gefuellte-champignons-30g/9872101"],
+    ["Rahm Geschnetzeltes",[["Putengeschnetzeltes",300,"g"],["Schlagsahne",50,"ml"]],"Produktdatenblatt von Maggi","https://sites.salsify.com/8dcb6876-4ab3-4ef4-9d73-377634147150/4d7793a6-c3ca-44ff-b803-926c672a2592/de-DE/product/347239/MAGGI-FIX-Rahm-Geschnetzeltes-36g/"]
+  ];
+
+  var SEEDPORT={"Senf-Eier":2,"Spaghetti Rahm-Spinat":3,"Pasta-Schinken-Gratin":2,"Spaghetti Bolognese":3,"Spaghetti Bolognese Tradizionale":3,"Champignon Rahm-Hähnchen":3,"Rahm-Medaillons Züricher Art":3,"Rustikales Filet-Pfännchen":3,"Gratinierte Schweinemedaillons":4,"Gefüllte Champignons":3,"Rahm Geschnetzeltes":2};
+  var state={meals:[],ingredients:[],qty:{},done:{},sort:{},stock:{ing:[],meals:{}}};
+  var tab="shop", query="", editingId=null;
+
+  function $(s,r){return (r||document).querySelector(s)}
+  function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function keyOf(n){return String(n).trim().toLowerCase().replace(/\s+/g," ")}
+  function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+  function fmt(n){return (Math.round(n*100)/100).toLocaleString("de-DE",{maximumFractionDigits:2})}
+  function pl(n,s,p){return fmt(n)+" "+(Math.round(n*100)/100===1?s:p)}
+  var EUR=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"});
+  function money(n){return EUR.format(n)}
+  function num(s){var v=parseFloat(String(s).replace(/\s/g,"").replace(",","."));return isNaN(v)?NaN:v}
+
+  // Speicher
+  function normSort(){
+    var s=state.sort||{};
+    ["pick","meals","list","ings"].forEach(function(k){
+      var ok=SORTS.some(function(o){return o[0]===s[k]});
+      if(!ok)s[k]="alpha";
+    });
+    state.sort=s;
+  }
+  function normStock(){
+    var st=state.stock||{};
+    if(!Array.isArray(st.ing))st.ing=[];
+    if(!st.meals||typeof st.meals!=="object"||Array.isArray(st.meals))st.meals={};
+    state.stock=st;
+  }
+  function seed(){
+    state.meals=SEED.map(function(s,i){
+      var m={id:"s"+i,name:s[0],items:s[1].map(function(x){return {n:x[0],a:x[1],u:x[2]}}),src:{label:s[2],url:s[3]}};
+      if(SEEDPORT[s[0]])m.portions=SEEDPORT[s[0]];
+      return m;
+    });
+    state.ingredients=[];state.qty={};state.done={};state.sort={};state.stock={ing:[],meals:{}};normSort();normStock();
+  }
+  function load(){
+    try{
+      var d=JSON.parse(localStorage.getItem(KEY));
+      if(d&&Array.isArray(d.meals)&&Array.isArray(d.ingredients)){
+        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{}};
+        normSort();normStock();return;
+      }
+    }catch(e){}
+    seed();save();
+  }
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+
+  function ingMap(){
+    var m={};
+    state.ingredients.forEach(function(i){m[keyOf(i.name)]=i});
+    return m;
+  }
+
+  // Mengen und Kosten
+  // Fasst Positionen je Zutat zusammen. Portion und Packung werden über die Packungsangaben
+  // der Zutat in g, ml oder Stück umgerechnet, sofern diese vorhanden sind.
+  function toParts(items,q,ims){
+    var map={},order=[];
+    items.forEach(function(it){
+      var k=keyOf(it.n), ing=ims?ims[k]:null;
+      var e=map[k];
+      if(!e){e=map[k]={key:k,name:it.n,g:0,ml:0,tl:0,pc:0,pk:0,po:0,from:[]};order.push(k)}
+      var a=it.a*q;
+      if(it.u==="g")e.g+=a;
+      else if(it.u==="ml")e.ml+=a;
+      else if(it.u==="EL")e.tl+=a*3;
+      else if(it.u==="TL")e.tl+=a;
+      else if(it.u==="Portion"||it.u==="Packung"){
+        var size=ing&&ing.packSize>0?ing.packSize:0, per=0;
+        if(it.u==="Packung")per=size;
+        else if(size>0&&ing.packPortions>0)per=size/ing.packPortions;
+        if(per>0){
+          var amt=a*per;
+          if(ing.unit==="kg")e.g+=amt;else if(ing.unit==="l")e.ml+=amt;else e.pc+=amt;
+        } else if(it.u==="Packung")e.pk+=a; else e.po+=a;
+      }
+      else e.pc+=a;
+      if(it.from&&e.from.indexOf(it.from)<0)e.from.push(it.from);
+    });
+    return order.map(function(k){return map[k]});
+  }
+  function costOf(e,ims){
+    var ing=ims[e.key];
+    if(!ing||!(ing.price>=0)) return {cost:null,complete:false};
+    var pr=ing.price, gpp=ing.gpp>0?ing.gpp:0, mass=e.g+e.ml+e.tl*5, cost=0, ok=true;
+    if(e.pk||e.po) ok=false;
+    if(ing.unit==="Stück"){
+      cost+=e.pc*pr;
+      if(mass>0){ if(gpp) cost+=mass/gpp*pr; else ok=false; }
+    } else {
+      cost+=mass/1000*pr;
+      if(e.pc>0){ if(gpp) cost+=e.pc*gpp/1000*pr; else ok=false; }
+    }
+    return {cost:cost,complete:ok};
+  }
+  function mealCost(m,q,ims){
+    ims=ims||ingMap();
+    var total=0, noPrice=[], partial=[];
+    toParts(m.items,q||1,ims).forEach(function(e){
+      var c=costOf(e,ims);
+      if(c.cost===null) noPrice.push(e.name);
+      else{total+=c.cost; if(!c.complete) partial.push(e.name)}
+    });
+    return {cost:total,missing:noPrice.length+partial.length,noPrice:noPrice,partial:partial};
+  }
+  function nameList(a,max){
+    max=max||5;
+    return a.length>max?a.slice(0,max).join(", ")+" und "+(a.length-max)+" weitere":a.join(", ");
+  }
+  function missingText(noPrice,partial){
+    var t=[];
+    if(noPrice.length)t.push("Preis fehlt: "+nameList(noPrice));
+    if(partial.length)t.push("Preis unvollständig: "+nameList(partial));
+    return t;
+  }
+  // Preis, nach dem sortiert wird: pro Portion, wenn die Portionen bekannt sind, sonst pro Gericht
+  function mealPrice(m,ims){
+    var c=mealCost(m,1,ims);
+    if(c.cost===0&&c.missing>0) return null;
+    return m.portions>0?c.cost/m.portions:c.cost;
+  }
+  function mealInfoHtml(m,ims){
+    var c=mealCost(m,1,ims), pre=c.missing?"ab ":"ca. ", n=m.portions>0?m.portions:0, h="";
+    if(c.cost===0&&c.missing>0) h='<p class="sub cost">Preis unbekannt</p>';
+    else if(n) h='<p class="sub cost">'+esc(pre+money(c.cost/n))+' pro Portion ('+esc(money(c.cost)+" pro Gericht, "+pl(n,"Portion","Portionen"))+')</p>';
+    else h='<p class="sub cost">'+esc(pre+money(c.cost))+' pro Gericht</p>';
+    missingText(c.noPrice,c.partial).forEach(function(t){h+='<p class="sub miss">'+esc(t)+'</p>'});
+    return h;
+  }
+  function amountText(e){
+    var p=[];
+    if(e.g) p.push(e.g>=1000?fmt(e.g/1000)+" kg":fmt(e.g)+" g");
+    if(e.ml) p.push(e.ml>=1000?fmt(e.ml/1000)+" l":fmt(e.ml)+" ml");
+    if(e.tl){
+      var el=Math.floor(e.tl/3+1e-9), tl=Math.round((e.tl-el*3)*100)/100, s=[];
+      if(el)s.push(fmt(el)+" EL"); if(tl)s.push(fmt(tl)+" TL");
+      p.push(s.join(" + "));
+    }
+    if(e.pc) p.push(fmt(e.pc)+" Stück");
+    if(e.po) p.push(pl(e.po,"Portion","Portionen"));
+    if(e.pk) p.push(pl(e.pk,"Packung","Packungen"));
+    return p.join(" + ");
+  }
+  function itemText(it){
+    if(it.u==="Portion") return pl(it.a,"Portion","Portionen")+" "+it.n;
+    if(it.u==="Packung") return pl(it.a,"Packung","Packungen")+" "+it.n;
+    if(it.u==="Stück") return fmt(it.a)+" "+it.n;
+    return fmt(it.a)+" "+it.u+" "+it.n;
+  }
+
+  // Packungshinweis für die Einkaufsliste
+  function packInfo(e,ing){
+    if(!ing||!(ing.packSize>0)||e.pk||e.po) return null;
+    var gpp=ing.gpp>0?ing.gpp:0, mass=e.g+e.ml+e.tl*5, base;
+    if(ing.unit==="Stück"){
+      base=e.pc;
+      if(mass>0){ if(!gpp) return null; base+=mass/gpp; }
+    } else {
+      base=mass;
+      if(e.pc>0){ if(!gpp) return null; base+=e.pc*gpp; }
+    }
+    if(!(base>0)) return null;
+    var packs=base/ing.packSize;
+    return {packs:packs,buy:Math.max(1,Math.ceil(packs-1e-9)),
+      portions:ing.packPortions>0?base/(ing.packSize/ing.packPortions):0};
+  }
+  function buyText(info){return pl(info.buy,"Packung","Packungen")+" kaufen"}
+  function packHint(info){
+    var t="entspricht ";
+    if(info.portions>0) t+=pl(info.portions,"Portion","Portionen")+" ("+pl(info.packs,"Packung","Packungen")+")";
+    else t+=pl(info.packs,"Packung","Packungen");
+    return t+", also "+buyText(info);
+  }
+
+  // Sortierung
+  function cmpName(a,b){return a.localeCompare(b,"de")}
+  function sortBy(arr,mode,nameFn,priceFn){
+    return arr.slice().sort(function(x,y){
+      if(mode==="alpha") return cmpName(nameFn(x),nameFn(y));
+      var px=priceFn(x), py=priceFn(y);
+      if(px===null&&py===null) return cmpName(nameFn(x),nameFn(y));
+      if(px===null) return 1;
+      if(py===null) return -1;
+      if(px!==py) return mode==="priceAsc"?px-py:py-px;
+      return cmpName(nameFn(x),nameFn(y));
+    });
+  }
+  function sortIngs(list,mode){
+    return list.slice().sort(function(a,b){
+      if(mode==="alpha") return cmpName(a.name,b.name);
+      var ga=a.unit==="Stück"?1:0, gb=b.unit==="Stück"?1:0;
+      if(ga!==gb) return ga-gb;
+      var d=mode==="priceAsc"?a.price-b.price:b.price-a.price;
+      return d||cmpName(a.name,b.name);
+    });
+  }
+  function buildSortSelects(){
+    $$(".sortslot").forEach(function(slot){
+      var key=slot.getAttribute("data-sort");
+      slot.innerHTML='<label class="sortlb">Sortieren <select class="sortsel" data-sort="'+key+'">'
+        +SORTS.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>'}).join("")+'</select></label>';
+    });
+  }
+  function syncSortSelects(){
+    $$("select.sortsel").forEach(function(s){s.value=state.sort[s.getAttribute("data-sort")]||"alpha"});
+  }
+
+  // Ansicht
+  function setTab(t){
+    tab=t;
+    ["shop","stock","meals","ings"].forEach(function(n){$("#v-"+n).hidden=(n!==t)});
+    $$(".tab").forEach(function(b){b.setAttribute("aria-selected",b.getAttribute("data-tab")===t)});
+    render();
+  }
+  function render(){
+    renderNames();
+    syncSortSelects();
+    if(tab==="shop"){renderPick();renderList()}
+    else if(tab==="stock")renderStock();
+    else if(tab==="meals")renderMeals();
+    else renderIngs();
+  }
+  function renderNames(){
+    var seen={},out="";
+    state.ingredients.forEach(function(i){seen[keyOf(i.name)]=i.name});
+    state.meals.forEach(function(m){m.items.forEach(function(it){if(!seen[keyOf(it.n)])seen[keyOf(it.n)]=it.n})});
+    Object.keys(seen).sort().forEach(function(k){out+='<option value="'+esc(seen[k])+'">'});
+    $("#ingNames").innerHTML=out;
+  }
+
+  function renderPick(){
+    var q=query.trim().toLowerCase(), out="", n=0, ims=ingMap();
+    $("#pickSortHint").hidden=(state.sort.pick==="alpha");
+    if(!state.meals.length){
+      $("#pick").innerHTML='<div class="empty">Noch keine Gerichte vorhanden. Lege sie im Bereich „Gerichte“ an.</div>';
+      return;
+    }
+    sortBy(state.meals,state.sort.pick,function(m){return m.name},function(m){return mealPrice(m,ims)}).forEach(function(m){
+      var hay=(m.name+" "+m.items.map(function(i){return i.n}).join(" ")).toLowerCase();
+      if(q&&hay.indexOf(q)===-1) return;
+      n++;
+      var qty=state.qty[m.id]||0;
+      var ctl=qty
+        ?'<div class="step"><button data-act="minus" data-id="'+esc(m.id)+'" type="button" aria-label="Ein Gericht weniger">−</button><span>'+qty+'×</span><button data-act="plus" data-id="'+esc(m.id)+'" type="button" aria-label="Ein Gericht mehr">+</button></div>'
+        :'<button class="btn" data-act="plus" data-id="'+esc(m.id)+'" type="button">Hinzufügen</button>';
+      out+='<article class="card'+(qty?' on':'')+'"><div><h3>'+esc(m.name)+'</h3>'+mealInfoHtml(m,ims)+'</div>'+ctl+'</article>';
+    });
+    $("#pick").innerHTML=n?out:'<div class="empty">Kein Gericht gefunden.</div>';
+  }
+
+  function shoppingItems(ims){
+    var mult=[];
+    state.meals.forEach(function(m){
+      var q=state.qty[m.id]||0; if(!q) return;
+      m.items.forEach(function(it){mult.push({n:it.n,a:it.a*q,u:it.u,from:m.name})});
+    });
+    return toParts(mult,1,ims);
+  }
+  // Vorrat von der Einkaufsliste abziehen
+  function stockParts(ims){
+    var map={};
+    toParts(state.stock.ing.map(function(x){return {n:x.n,a:x.a,u:x.u}}),1,ims).forEach(function(p){map[p.key]=p});
+    return map;
+  }
+  // Rechnet Mengen auf vergleichbare Größen um (wie bei den Kosten: Gewicht pro Stück, 1 TL = 5 g)
+  function dims(e,ing){
+    var gpp=ing&&ing.gpp>0?ing.gpp:0, m=e.g+e.ml+e.tl*5, pc=e.pc, merged="";
+    if(gpp){
+      if(ing.unit==="Stück"){pc+=m/gpp;m=0;merged="pc"}
+      else{m+=pc*gpp;pc=0;merged="m"}
+    }
+    return {m:m,pc:pc,pk:e.pk,po:e.po,merged:merged};
+  }
+  function applyStock(e,s,ing){
+    var b=dims(e,ing), t=dims(s,ing), rem={}, ratio={}, covered=true, unmatched=false;
+    ["m","pc","pk","po"].forEach(function(k){
+      rem[k]=Math.max(0,b[k]-t[k]);
+      ratio[k]=b[k]>0?rem[k]/b[k]:1;
+      if(b[k]>1e-9&&rem[k]>1e-9)covered=false;
+      if(t[k]>1e-9&&!(b[k]>1e-9))unmatched=true;
+    });
+    var fM=b.merged==="pc"?ratio.pc:ratio.m, fP=b.merged==="m"?ratio.m:ratio.pc;
+    var r={key:e.key,name:e.name,from:e.from,g:e.g*fM,ml:e.ml*fM,tl:e.tl*fM,pc:e.pc*fP,pk:e.pk*ratio.pk,po:e.po*ratio.po};
+    return {r:r,covered:covered,unmatched:unmatched};
+  }
+  function shoppingModel(ims){
+    var needs=shoppingItems(ims), sm=stockParts(ims), buy=[], covered=[], fixes=[];
+    needs.forEach(function(e){
+      var st=sm[e.key];
+      if(!st){buy.push({e:e,r:e,s:null,unmatched:false});return}
+      var a=applyStock(e,st,ims[e.key]);
+      var item={e:e,r:a.r,s:st,unmatched:a.unmatched};
+      if(a.covered)covered.push(item);else buy.push(item);
+    });
+    buy=sortBy(buy,state.sort.list,function(x){return x.e.name},function(x){return costOf(x.r,ims).cost});
+    covered.sort(function(a,b){return cmpName(a.e.name,b.e.name)});
+    state.meals.forEach(function(m){
+      var q=state.qty[m.id]||0, st=state.stock.meals[m.id]||0;
+      if(q>0&&st>0)fixes.push({m:m,q:q,st:st,buy:Math.max(0,q-st)});
+    });
+    fixes.sort(function(a,b){return cmpName(a.m.name,b.m.name)});
+    return {buy:buy,covered:covered,fixes:fixes};
+  }
+
+  function renderList(){
+    var ims=ingMap(), md=shoppingModel(ims), html="", total=0, noPrice=[], partial=[];
+    var cnt=0; state.meals.forEach(function(m){cnt+=state.qty[m.id]||0});
+    var hasStock=state.stock.ing.length>0||md.fixes.length>0;
+    $("#listSummary").textContent=cnt?(cnt+" "+(cnt===1?"Gericht":"Gerichte")+" ausgewählt"+(hasStock?", Vorrat berücksichtigt":"")):"";
+    if(!md.buy.length&&!md.covered.length&&!md.fixes.length){
+      $("#list").innerHTML='<div class="empty">Wähle links Gerichte aus, dann erscheint hier deine Einkaufsliste.</div>';
+      return;
+    }
+    if(md.fixes.length){
+      html+='<h3 class="gh">Gerichte</h3><ul class="items">';
+      md.fixes.forEach(function(f){
+        var key="meal:"+f.m.id;
+        html+='<li><label><input type="checkbox" data-key="'+esc(key)+'"'+(state.done[key]?' checked':'')+(f.buy?'':' disabled')+'>'
+          +'<span class="txt">'+(f.buy>0?'<span class="amt">'+f.buy+'×</span> '+esc(f.m.name):esc(f.m.name)+': Vorrat reicht')
+          +'<span class="from">'+f.q+' geplant, '+f.st+' vorrätig</span></span></label></li>';
+      });
+      html+='</ul>';
+    }
+    if(md.buy.length){
+      if(md.fixes.length)html+='<h3 class="gh">Zutaten</h3>';
+      html+='<ul class="items">';
+      md.buy.forEach(function(x){
+        var e=x.r, c=costOf(e,ims), p="";
+        if(c.cost===null){noPrice.push(e.name);p='<span class="price miss">Preis fehlt</span>'}
+        else{
+          total+=c.cost;
+          if(!c.complete){partial.push(e.name);p='<span class="price">ab '+esc(money(c.cost))+'</span>'}
+          else p='<span class="price">'+esc(money(c.cost))+'</span>';
+        }
+        var info=packInfo(e,ims[e.key]), note="";
+        if(x.s){
+          note="benötigt "+amountText(x.e)+", "+amountText(x.s)+" vorrätig";
+          if(x.unmatched)note+=" (Vorrat in anderer Einheit nicht verrechnet)";
+        }
+        html+='<li><label><input type="checkbox" data-key="'+esc(e.key)+'"'+(state.done[e.key]?' checked':'')+'>'
+          +'<span class="txt"><span class="amt">'+esc(amountText(e)||"0")+'</span> '+esc(e.name)
+          +(info?'<span class="pack">'+esc(packHint(info))+'</span>':'')
+          +(note?'<span class="from">'+esc(note)+'</span>':'')
+          +'<span class="from">für '+esc(x.e.from.join(", "))+'</span></span>'+p+'</label></li>';
+      });
+      html+='</ul>';
+    }
+    if(md.covered.length){
+      html+='<h3 class="gh">Reicht aus dem Vorrat</h3><ul class="items">';
+      md.covered.forEach(function(x){
+        html+='<li><div class="cov">'+esc(x.e.name)+'<span class="from">benötigt '+esc(amountText(x.e))+', '+esc(amountText(x.s))+' vorrätig</span></div></li>';
+      });
+      html+='</ul>';
+    }
+    html+='<div class="total"><span>Geschätzte Kosten</span><span class="cost">'+esc(money(total))
+      +missingText(noPrice,partial).map(function(t){return '<small>'+esc(t)+'</small>'}).join("")+'</span></div>';
+    $("#list").innerHTML=html;
+  }
+
+  // Vorrat verwalten
+  function unitAmount(a,u){
+    if(u==="Portion")return pl(a,"Portion","Portionen");
+    if(u==="Packung")return pl(a,"Packung","Packungen");
+    return fmt(a)+" "+u;
+  }
+  function mealOf(id){var r=null;state.meals.forEach(function(m){if(m.id===id)r=m});return r}
+  var sdlg=$("#sdlg"), editingStock=null;
+  function renderStock(){
+    var list=state.stock.ing.slice().sort(function(a,b){return cmpName(a.n,b.n)});
+    $("#stockIng").innerHTML=list.length?list.map(function(x){
+      return '<article class="meal"><div><h3>'+esc(x.n)+'</h3><p class="sub cost">'+esc(unitAmount(x.a,x.u))+'</p></div>'
+        +'<div class="btns"><button class="btn small" data-act="editStock" data-id="'+esc(x.id)+'" type="button">Bearbeiten</button>'
+        +'<button class="btn small danger" data-act="delStock" data-id="'+esc(x.id)+'" type="button">Löschen</button></div></article>';
+    }).join(""):'<div class="empty">Noch nichts im Vorrat. Mit „Zutat hinzufügen“ trägst du ein, was du zuhause hast.</div>';
+    var sel=$("#stockMealSel"), cur=sel.value;
+    sel.innerHTML=state.meals.slice().sort(function(a,b){return cmpName(a.name,b.name)}).map(function(m){
+      return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>';
+    }).join("");
+    if(cur)sel.value=cur;
+    var ids=Object.keys(state.stock.meals).filter(function(id){return state.stock.meals[id]>0&&mealOf(id)});
+    ids.sort(function(a,b){return cmpName(mealOf(a).name,mealOf(b).name)});
+    $("#stockMeals").innerHTML=ids.length?ids.map(function(id){
+      return '<article class="card"><div><h3>'+esc(mealOf(id).name)+'</h3></div>'
+        +'<div class="step"><button data-act="stockMinus" data-id="'+esc(id)+'" type="button" aria-label="Eins weniger">−</button><span>'+state.stock.meals[id]+'×</span><button data-act="stockPlus" data-id="'+esc(id)+'" type="button" aria-label="Eins mehr">+</button></div></article>';
+    }).join(""):'<div class="empty">Noch keine Gerichte im Vorrat.</div>';
+  }
+  function openStock(id){
+    editingStock=id||null;
+    var x=null; state.stock.ing.forEach(function(i){if(i.id===id)x=i});
+    $("#sdTitle").textContent=x?"Vorrat bearbeiten":"Zutat zum Vorrat hinzufügen";
+    $("#sName").value=x?x.n:"";
+    $("#sAmount").value=x?String(x.a).replace(".",","):"";
+    $("#sUnit").value=x?x.u:"g";
+    $("#sErr").textContent="";
+    if(sdlg.showModal)sdlg.showModal();else sdlg.setAttribute("open","");
+    (x?$("#sAmount"):$("#sName")).focus();
+  }
+  function closeStock(){if(sdlg.close)sdlg.close();else sdlg.removeAttribute("open")}
+  function saveStock(){
+    var name=$("#sName").value.trim(), a=num($("#sAmount").value), u=$("#sUnit").value, err=$("#sErr");
+    if(!name){err.textContent="Bitte gib eine Zutat an.";return}
+    if(!(a>0)){err.textContent="Bitte gib eine Menge größer als 0 an.";return}
+    if(u==="kg"){a*=1000;u="g"}else if(u==="l"){a*=1000;u="ml"}
+    if(editingStock){
+      state.stock.ing.forEach(function(x){if(x.id===editingStock){x.n=name;x.a=a;x.u=u}});
+    } else {
+      var found=null;
+      state.stock.ing.forEach(function(x){if(keyOf(x.n)===keyOf(name)&&x.u===u)found=x});
+      if(found)found.a+=a;else state.stock.ing.push({id:uid("v"),n:name,a:a,u:u});
+    }
+    save();closeStock();render();
+  }
+
+  function renderMeals(){
+    if(!state.meals.length){
+      $("#mealList").innerHTML='<div class="empty">Noch keine Gerichte. Lege mit „Neues Gericht“ das erste an.</div>';
+      return;
+    }
+    var ims=ingMap(), out="";
+    sortBy(state.meals,state.sort.meals,function(m){return m.name},function(m){return mealPrice(m,ims)}).forEach(function(m){
+      var src=m.src?'<p class="sub">Quelle: <a href="'+esc(m.src.url)+'" target="_blank" rel="noopener">'+esc(m.src.label)+'</a></p>':'';
+      out+='<article class="meal"><div><h3>'+esc(m.name)+'</h3>'
+        +mealInfoHtml(m,ims)
+        +'<p class="ing">'+m.items.map(function(i){return esc(itemText(i))}).join(", ")+'</p>'+src+'</div>'
+        +'<div class="btns"><button class="btn small" data-act="editMeal" data-id="'+esc(m.id)+'" type="button">Bearbeiten</button>'
+        +'<button class="btn small danger" data-act="delMeal" data-id="'+esc(m.id)+'" type="button">Löschen</button></div></article>';
+    });
+    $("#mealList").innerHTML=out;
+  }
+
+  function usage(){
+    var u={};
+    state.meals.forEach(function(m){
+      var seen={};
+      m.items.forEach(function(it){
+        var k=keyOf(it.n); if(seen[k]) return; seen[k]=1;
+        if(!u[k])u[k]={name:it.n,count:0};
+        u[k].count++;
+      });
+    });
+    return u;
+  }
+  function factor(unit){return unit==="Stück"?1:1/1000}
+  function baseWord(unit){return unit==="Stück"?"Stück":(unit==="l"?"Liter":"kg")}
+  function packWord(unit){return unit==="l"?"ml":(unit==="Stück"?"Stück":"g")}
+  function fmtN(n,dec){var f=Math.pow(10,dec);return (Math.round(n*f)/f).toLocaleString("de-DE",{maximumFractionDigits:dec})}
+  function priceText(p){return Math.abs(p*100-Math.round(p*100))<1e-6?money(p):fmtN(p,4)+" €"}
+
+  function ingCard(i,count){
+    var f=factor(i.unit), w=packWord(i.unit), lines="";
+    lines+='<p class="sub cost">'+esc(priceText(i.price))+' pro '+esc(baseWord(i.unit))+'</p>';
+    if(i.packSize>0){
+      var packPrice=i.price*i.packSize*f, t="Packung: "+fmt(i.packSize)+" "+w+" für "+money(packPrice);
+      if(i.packPortions>0) t+=", "+pl(i.packPortions,"Portion","Portionen")+" zu je "+fmt(i.packSize/i.packPortions)+" "+w+" (ca. "+money(packPrice/i.packPortions)+")";
+      lines+='<p class="ing">'+esc(t)+'</p>';
+    }
+    if(i.gpp>0) lines+='<p class="sub">Gewicht pro Stück: '+esc(fmt(i.gpp))+' g</p>';
+    lines+='<p class="sub">in '+count+' '+(count===1?'Gericht':'Gerichten')+'</p>';
+    return '<article class="meal"><div><h3>'+esc(i.name)+'</h3>'+lines+'</div>'
+      +'<div class="btns"><button class="btn small" data-act="editIng" data-key="'+esc(keyOf(i.name))+'" type="button">Bearbeiten</button>'
+      +'<button class="btn small danger" data-act="delIng" data-key="'+esc(keyOf(i.name))+'" type="button">Löschen</button></div></article>';
+  }
+  function renderIngs(){
+    var u=usage(), ims=ingMap(), miss="";
+    var missing=Object.keys(u).filter(function(k){return !ims[k]}).sort();
+    if(missing.length){
+      miss='<h3 class="sec">Noch ohne Preis ('+missing.length+')</h3><p class="hint">Diese Zutaten kommen in deinen Gerichten vor, haben aber noch keinen Preis.</p><div class="cards">';
+      missing.forEach(function(k){
+        miss+='<article class="meal"><div><h3>'+esc(u[k].name)+'</h3><p class="sub">in '+u[k].count+' '+(u[k].count===1?'Gericht':'Gerichten')+'</p></div>'
+          +'<div class="btns"><button class="btn small primary" data-act="fillIng" data-name="'+esc(u[k].name)+'" type="button">Preis eintragen</button></div></article>';
+      });
+      miss+='</div>';
+    }
+    $("#missingBox").innerHTML=miss;
+    $("#ingSortHint").hidden=(state.sort.ings==="alpha");
+    var out="";
+    sortIngs(state.ingredients,state.sort.ings).forEach(function(i){out+=ingCard(i,(u[keyOf(i.name)]||{count:0}).count)});
+    $("#ingList").innerHTML=out||'<div class="empty">Noch keine Zutaten mit Preis gespeichert.</div>';
+  }
+
+  // Zutaten-Editor: Kilopreis, Packungspreis und Packungsinhalt sind verknüpft.
+  // Du gibst zwei davon ein, das dritte wird berechnet. Gespeichert werden nur
+  // Preis pro kg/Liter/Stück, Packungsinhalt, Portionen und Gewicht pro Stück.
+  var idlg=$("#idlg"), editingIng=null, lastPrice="unit";
+  function setField(sel,v,dec){$(sel).value=(isFinite(v)&&v>=0)?fmtN(v,dec):""}
+  function updateLabels(){
+    var u=$("#iUnit").value;
+    $("#lbPrice").textContent="Preis pro "+baseWord(u)+" in €";
+    $("#lbSize").textContent=u==="Stück"?"Stück pro Packung":"Packungsinhalt in "+packWord(u);
+  }
+  function syncFromPrice(){
+    lastPrice="unit";
+    var p=num($("#iPrice").value), s=num($("#iSize").value);
+    if(p>=0&&s>0) setField("#iPackPrice",p*s*factor($("#iUnit").value),2);
+  }
+  function syncFromPack(){
+    lastPrice="pack";
+    var pp=num($("#iPackPrice").value), s=num($("#iSize").value);
+    if(pp>=0&&s>0) setField("#iPrice",pp/(s*factor($("#iUnit").value)),4);
+  }
+  function syncFromSize(){
+    var s=num($("#iSize").value), p=num($("#iPrice").value), pp=num($("#iPackPrice").value), f=factor($("#iUnit").value);
+    if(!(s>0)) return;
+    if(lastPrice==="pack"&&pp>=0) setField("#iPrice",pp/(s*f),4);
+    else if(p>=0) setField("#iPackPrice",p*s*f,2);
+    else if(pp>=0) setField("#iPrice",pp/(s*f),4);
+  }
+  function updateDerived(){
+    var u=$("#iUnit").value, s=num($("#iSize").value), n=num($("#iPortions").value), p=num($("#iPrice").value), t="";
+    if(s>0&&n>0){
+      t="1 Portion = "+fmt(s/n)+" "+packWord(u);
+      if(p>=0) t+=", ca. "+money(p*s*factor(u)/n);
+    }
+    $("#iDerived").textContent=t;
+  }
+  function openIng(key,prefName){
+    editingIng=key||null;
+    var ing=key?ingMap()[key]:null;
+    $("#idTitle").textContent=ing?"Zutat bearbeiten":"Neue Zutat";
+    $("#iName").value=ing?ing.name:(prefName||"");
+    $("#iUnit").value=ing?ing.unit:"kg";
+    $("#iPrice").value=ing&&ing.price>=0?fmtN(ing.price,4):"";
+    $("#iSize").value=ing&&ing.packSize>0?fmtN(ing.packSize,2):"";
+    $("#iPackPrice").value="";
+    $("#iPortions").value=ing&&ing.packPortions>0?fmtN(ing.packPortions,2):"";
+    $("#iGpp").value=ing&&ing.gpp>0?fmtN(ing.gpp,2):"";
+    $("#iErr").textContent="";
+    updateLabels();syncFromPrice();updateDerived();
+    if(idlg.showModal)idlg.showModal();else idlg.setAttribute("open","");
+    (ing||prefName?$("#iPrice"):$("#iName")).focus();
+  }
+  function closeIng(){if(idlg.close)idlg.close();else idlg.removeAttribute("open")}
+  function saveIng(){
+    var err=$("#iErr"), name=$("#iName").value.trim(), unit=$("#iUnit").value;
+    var price=num($("#iPrice").value), size=num($("#iSize").value)||0, port=num($("#iPortions").value)||0, gpp=num($("#iGpp").value)||0;
+    if(!name){err.textContent="Bitte gib einen Namen ein.";return}
+    if(!(price>=0)){err.textContent="Bitte gib einen Preis an: entweder pro "+baseWord(unit)+" oder als Packungspreis zusammen mit dem Packungsinhalt.";return}
+    if(port>0&&!(size>0)){err.textContent="Für die Portionen pro Packung brauche ich auch den Packungsinhalt.";return}
+    var key=keyOf(name);
+    var clash=state.ingredients.some(function(i){return keyOf(i.name)===key&&key!==editingIng});
+    if(clash){err.textContent="Eine Zutat mit diesem Namen gibt es schon. Bearbeite sie in der Liste.";return}
+    var rec={name:name,price:Math.round(price*10000)/10000,unit:unit,gpp:gpp>0?gpp:0,
+             packSize:size>0?size:0,packPortions:port>0?port:0};
+    if(editingIng){
+      var idx=-1;
+      state.ingredients.forEach(function(i,n){if(keyOf(i.name)===editingIng)idx=n});
+      if(idx>=0)state.ingredients[idx]=rec;else state.ingredients.push(rec);
+      if(key!==editingIng){
+        // Umbenennen: Gerichte folgen dem neuen Namen
+        state.meals.forEach(function(m){m.items.forEach(function(it){if(keyOf(it.n)===editingIng)it.n=name})});
+        delete state.done[editingIng];
+      }
+    } else state.ingredients.push(rec);
+    save();closeIng();render();
+  }
+
+  function status(msg){
+    var el=$("#status"); el.textContent=msg;
+    setTimeout(function(){if(el.textContent===msg)el.textContent=""},3500);
+  }
+
+  // Gericht-Editor
+  var dlg=$("#dlg");
+  function addRow(it){
+    var d=document.createElement("div"); d.className="row";
+    d.innerHTML='<input type="text" class="r-n" list="ingNames" placeholder="Zutat" aria-label="Zutat">'
+      +'<input type="text" inputmode="decimal" class="r-a" placeholder="Menge" aria-label="Menge">'
+      +'<select class="r-u" aria-label="Einheit">'+UNITS.map(function(u){return '<option>'+u+'</option>'}).join("")+'</select>'
+      +'<button class="x" type="button" aria-label="Zutat entfernen">×</button>';
+    if(it){$(".r-n",d).value=it.n;$(".r-a",d).value=String(it.a).replace(".",",");$(".r-u",d).value=it.u}
+    $("#rows").appendChild(d);
+    return d;
+  }
+  function openMeal(id){
+    editingId=id||null;
+    var m=null; state.meals.forEach(function(x){if(x.id===id)m=x});
+    $("#dlgTitle").textContent=m?"Gericht bearbeiten":"Neues Gericht";
+    $("#mName").value=m?m.name:"";
+    $("#mPort").value=m&&m.portions>0?String(m.portions).replace(".",","):"";
+    $("#rows").innerHTML="";
+    if(m)m.items.forEach(function(it){addRow(it)}); else {addRow();addRow()}
+    $("#mErr").textContent="";
+    if(dlg.showModal)dlg.showModal();else dlg.setAttribute("open","");
+    $("#mName").focus();
+  }
+  function closeDlg(){if(dlg.close)dlg.close();else dlg.removeAttribute("open")}
+  function saveMeal(){
+    var name=$("#mName").value.trim(), err=$("#mErr"), items=[], bad=false;
+    if(!name){err.textContent="Bitte gib einen Titel ein.";return}
+    var portRaw=$("#mPort").value.trim(), port=portRaw?num(portRaw):0;
+    if(portRaw&&!(port>0)){err.textContent="Bitte gib die Portionen als Zahl größer als 0 an oder lass das Feld leer.";return}
+    $$(".row",$("#rows")).forEach(function(r){
+      var n=$(".r-n",r).value.trim(), as=$(".r-a",r).value.trim(), u=$(".r-u",r).value;
+      if(!n&&!as) return;
+      var a=num(as);
+      if(!n||!(a>0)){bad=true;return}
+      if(u==="kg"){a*=1000;u="g"} else if(u==="l"){a*=1000;u="ml"}
+      items.push({n:n,a:a,u:u});
+    });
+    if(bad){err.textContent="Bitte gib bei jeder Zeile Zutat und eine Menge größer als 0 an.";return}
+    if(!items.length){err.textContent="Bitte trage mindestens eine Zutat ein.";return}
+    if(editingId){
+      state.meals.forEach(function(m){if(m.id===editingId){m.name=name;m.items=items;if(port>0)m.portions=port;else delete m.portions}});
+    } else {
+      var nm={id:uid("m"),name:name,items:items};if(port>0)nm.portions=port;state.meals.push(nm);
+    }
+    save();closeDlg();render();
+  }
+
+  // Ereignisse
+  document.addEventListener("click",function(ev){
+    var t=ev.target.closest(".tab");
+    if(t){setTab(t.getAttribute("data-tab"));return}
+    var x=ev.target.closest(".row .x");
+    if(x){x.parentNode.parentNode.removeChild(x.parentNode);return}
+    var b=ev.target.closest("[data-act]"); if(!b) return;
+    var act=b.getAttribute("data-act"), id=b.getAttribute("data-id");
+    if(act==="plus"){state.qty[id]=(state.qty[id]||0)+1}
+    else if(act==="minus"){state.qty[id]=(state.qty[id]||0)-1;if(state.qty[id]<=0)delete state.qty[id]}
+    else if(act==="newMeal"){openMeal();return}
+    else if(act==="editMeal"){openMeal(id);return}
+    else if(act==="delMeal"){
+      if(!confirm("Dieses Gericht löschen?")) return;
+      state.meals=state.meals.filter(function(m){return m.id!==id});delete state.qty[id];delete state.stock.meals[id];
+    }
+    else if(act==="newStock"){openStock();return}
+    else if(act==="editStock"){openStock(id);return}
+    else if(act==="delStock"){
+      state.stock.ing=state.stock.ing.filter(function(x){return x.id!==id});
+    }
+    else if(act==="addStockMeal"){
+      var sid=$("#stockMealSel").value, sn=parseInt($("#stockMealCnt").value,10);
+      if(!sid){alert("Lege zuerst ein Gericht an.");return}
+      if(!(sn>0)){alert("Bitte gib eine Anzahl größer als 0 an.");return}
+      state.stock.meals[sid]=(state.stock.meals[sid]||0)+sn;
+    }
+    else if(act==="stockPlus"){state.stock.meals[id]=(state.stock.meals[id]||0)+1}
+    else if(act==="stockMinus"){state.stock.meals[id]=(state.stock.meals[id]||0)-1;if(state.stock.meals[id]<=0)delete state.stock.meals[id]}
+    else if(act==="newIng"){openIng();return}
+    else if(act==="editIng"){openIng(b.getAttribute("data-key"));return}
+    else if(act==="fillIng"){openIng(null,b.getAttribute("data-name"));return}
+    else if(act==="delIng"){
+      var dk=b.getAttribute("data-key"), di=ingMap()[dk];
+      if(!confirm("Preis für „"+(di?di.name:dk)+"“ löschen? Die Gerichte bleiben unverändert.")) return;
+      state.ingredients=state.ingredients.filter(function(i){return keyOf(i.name)!==dk});
+    }
+    save();render();
+  });
+  document.addEventListener("change",function(ev){
+    var s=ev.target.closest("select.sortsel");
+    if(s){state.sort[s.getAttribute("data-sort")]=s.value;save();render();return}
+    var c=ev.target.closest("input[data-key]");
+    if(c){
+      if(c.checked)state.done[c.getAttribute("data-key")]=1;else delete state.done[c.getAttribute("data-key")];
+      save();return;
+    }
+  });
+  $("#q").addEventListener("input",function(e){query=e.target.value;renderPick()});
+  $("#addRow").addEventListener("click",function(){addRow().querySelector(".r-n").focus()});
+  $("#mCancel").addEventListener("click",closeDlg);
+  $("#mSave").addEventListener("click",saveMeal);
+  $("#print").addEventListener("click",function(){window.print()});
+  $("#clear").addEventListener("click",function(){
+    if(!Object.keys(state.qty).length) return;
+    if(!confirm("Auswahl und Abhaken zurücksetzen?")) return;
+    state.qty={};state.done={};save();render();
+  });
+  $("#copy").addEventListener("click",function(){
+    var ims=ingMap(), md=shoppingModel(ims);
+    if(!md.buy.length&&!md.covered.length&&!md.fixes.length){status("Wähle zuerst ein Gericht aus.");return}
+    var t="Einkaufsliste\n", total=0;
+    var fb=md.fixes.filter(function(f){return f.buy>0});
+    if(fb.length){
+      t+="\nGerichte\n";
+      fb.forEach(function(f){t+="- "+f.buy+"× "+f.m.name+" ("+f.st+" vorrätig)\n"});
+    }
+    if(md.buy.length){
+      t+="\nZutaten\n";
+      md.buy.forEach(function(x){
+        var info=packInfo(x.r,ims[x.e.key]);
+        t+="- "+amountText(x.r)+" "+x.e.name+(info?" ("+buyText(info)+")":"")+"\n";
+        var c=costOf(x.r,ims); if(c.cost!==null)total+=c.cost;
+      });
+    }
+    if(!fb.length&&!md.buy.length)t+="\nAlles ist schon im Vorrat.\n";
+    t+="\nGeschätzte Kosten: "+money(total)+"\n";
+    function fallback(){
+      var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();
+      try{document.execCommand("copy");status("Liste kopiert.")}catch(e){status("Kopieren nicht möglich.")}
+      document.body.removeChild(ta);
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){status("Liste kopiert.")},fallback);
+    else fallback();
+  });
+
+  // Sichern, Laden, Zurücksetzen
+  $("#export").addEventListener("click",function(){
+    var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="einkaufsplaner-daten.json";
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+  });
+  $("#import").addEventListener("click",function(){$("#file").click()});
+  $("#file").addEventListener("change",function(e){
+    var f=e.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var d=JSON.parse(r.result);
+        if(!d||!Array.isArray(d.meals)||!Array.isArray(d.ingredients)) throw new Error("format");
+        if(!confirm("Aktuelle Daten durch die Datei ersetzen?")) return;
+        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{}};
+        normSort();normStock();save();render();
+      }catch(err){alert("Die Datei konnte nicht gelesen werden.")}
+    };
+    r.readAsText(f);e.target.value="";
+  });
+  $("#reset").addEventListener("click",function(){
+    if(!confirm("Alle Gerichte, Preise und Auswahl löschen und die Startdaten wiederherstellen?")) return;
+    seed();save();render();
+  });
+
+  $("#sUnit").innerHTML=UNITS.map(function(u){return '<option>'+u+'</option>'}).join("");
+  $("#sCancel").addEventListener("click",closeStock);
+  $("#sSave").addEventListener("click",saveStock);
+  $("#iPrice").addEventListener("input",function(){syncFromPrice();updateDerived()});
+  $("#iPackPrice").addEventListener("input",function(){syncFromPack();updateDerived()});
+  $("#iSize").addEventListener("input",function(){syncFromSize();updateDerived()});
+  $("#iPortions").addEventListener("input",updateDerived);
+  $("#iUnit").addEventListener("change",function(){updateLabels();lastPrice="unit";syncFromSize();updateDerived()});
+  $("#iCancel").addEventListener("click",closeIng);
+  $("#iSave").addEventListener("click",saveIng);
+
+  buildSortSelects();
+  load();render();
+})();
+</script>
+<script>
+// Installierbare App: Offline-Betrieb und dauerhafter Speicher (nur über https oder localhost)
+(function(){
+  if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
+    window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+  }
+  if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){})}
+})();
+</script>
+</body>
+</html>
