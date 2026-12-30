@@ -2,8 +2,8 @@
 // Bei bestehender Verbindung wird immer die neueste Version geladen,
 // ohne Verbindung die zuletzt gespeicherte.
 // Bei einer neuen App-Version die Nummer unten erhöhen.
-var CACHE = "einkaufsplaner-v3";
-var FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
+var CACHE = "einkaufsplaner-v4";
+var FILES = ["./", "./index.html", "./bon.html", "./bonparser.js", "./pdf.min.mjs", "./pdf.worker.min.mjs", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

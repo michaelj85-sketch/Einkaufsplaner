@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1c6b57">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<title>Bon einlesen – Einkaufsplaner</title>
+<style>
+:root{
+  --bg:#f4f6f1; --surface:#ffffff; --ink:#1c2822; --muted:#596860; --line:#d9e0d6;
+  --accent:#1c6b57; --accent-ink:#ffffff; --soft:#e3efe8; --warn:#8a5a00; --warn-bg:#fbf1da;
+  --danger:#b3261e; --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111613; --surface:#1a211d; --ink:#e7eee9; --muted:#9aa9a1; --line:#2b3731;
+    --accent:#5fc2a5; --accent-ink:#08201a; --soft:#1f3129; --warn:#e8c06a; --warn-bg:#2f2814;
+    --danger:#ff9d94;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 48px}
+.back{display:inline-block;margin-bottom:10px;font-weight:600;text-decoration:none}
+.back:hover{text-decoration:underline}
+h1{font-size:1.9rem;line-height:1.15;margin:0;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin:0 0 8px}
+.lead{margin:6px 0 0;color:var(--muted);max-width:64ch}
+.btn{border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:var(--radius);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.small{padding:5px 10px;font-weight:500;font-size:.9rem}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:18px}
+.drop{display:block;border:2px dashed var(--line);border-radius:var(--radius);padding:26px 16px;text-align:center;cursor:pointer;background:var(--surface)}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--soft)}
+.drop strong{display:block;font-size:1.05rem}
+.drop span{color:var(--muted);font-size:.9rem}
+.hint{font-size:.85rem;color:var(--muted);margin:4px 0 12px}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+.ok{color:var(--accent);font-weight:600}
+.bad{color:var(--warn);font-weight:600}
+.banner{border-radius:var(--radius);padding:12px 14px;margin-top:14px;border:1px solid var(--line);background:var(--surface)}
+.banner.ok{border-color:var(--accent);background:var(--soft);color:var(--ink);font-weight:400}
+.banner.bad{border-color:var(--warn);background:var(--warn-bg);color:var(--ink);font-weight:400}
+.banner b{font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:18px 0 10px}
+.tools label{display:inline-flex;gap:8px;align-items:center;font-size:.92rem;cursor:pointer}
+.tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.rows{display:grid;gap:10px}
+.rowcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.rowcard.on{border-color:var(--accent);background:linear-gradient(0deg,var(--soft),var(--soft)),var(--surface)}
+.rowcard.off .fields{opacity:.8}
+.rc-head{display:flex;gap:12px;align-items:flex-start}
+.rc-head input[type=checkbox]{width:22px;height:22px;margin-top:2px;accent-color:var(--accent);flex:none}
+.rc-head h3{margin:0;font-size:1.02rem;overflow-wrap:anywhere}
+.rc-head .grow{flex:1;min-width:0}
+.tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--warn-bg);color:var(--warn);font-size:.78rem;font-weight:600;vertical-align:middle}
+.note{margin:6px 0 0;font-size:.85rem;color:var(--warn)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:12px}
+.fields .span2{grid-column:1/-1}
+.fields label{display:block;margin-bottom:3px;font-size:.85rem;font-weight:600}
+.fields input,.fields select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px}
+.calc{margin:10px 0 0;font-size:.92rem;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;min-height:1.3em}
+.calc small{color:var(--muted);font-weight:400}
+@media (max-width:460px){.fields{grid-template-columns:1fr}}
+.err{color:var(--danger);font-size:.92rem;margin-top:10px;white-space:pre-line}
+.done{margin-top:14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.empty{color:var(--muted);padding:18px;border:1px dashed var(--line);border-radius:var(--radius)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← Zurück zum Einkaufsplaner</a>
+  <h1>Bon einlesen</h1>
+  <p class="lead">Lade eine Picnic-Rechnung als PDF. Du prüfst die erkannten Artikel, ordnest sie deinen Zutaten zu und speicherst eine Preisdatei. Die lädst du dann im Einkaufsplaner unter „Zutaten und Preise“.</p>
+
+  <div class="box">
+    <label class="drop" id="drop" for="pdf">
+      <strong>Rechnung als PDF auswählen</strong>
+      <span>oder die Datei hierher ziehen</span>
+    </label>
+    <input type="file" id="pdf" accept="application/pdf,.pdf" hidden>
+    <p class="hint" style="margin:10px 0 0">Die Datei wird nur in diesem Browser gelesen. Es wird nichts hochgeladen.</p>
+    <div class="err" id="loadErr" role="alert"></div>
+  </div>
+
+  <div id="result" hidden>
+    <div id="summary"></div>
+    <div class="tools">
+      <label><input type="checkbox" id="hideOff"> Nicht zugeordnete Artikel ausblenden</label>
+      <span class="sub" id="count"></span>
+      <span style="flex:1"></span>
+      <button class="btn small" id="addRow" type="button">Eigene Zeile hinzufügen</button>
+    </div>
+    <div class="rows" id="rows"></div>
+    <div class="err" id="exportErr" role="alert"></div>
+    <div class="actions">
+      <button class="btn primary" id="save" type="button">Preisdatei speichern</button>
+      <span class="sub" id="saveInfo"></span>
+    </div>
+    <div class="banner ok done" id="done" hidden></div>
+  </div>
+  <p class="hint" style="margin-top:28px">Die Zuordnung der Artikel zu deinen Zutaten wird beim Speichern in diesem Browser gemerkt. Bei der nächsten Rechnung sind bekannte Artikel schon zugeordnet.</p>
+</div>
+
+<datalist id="ingNames"></datalist>
+
+<script src="bonparser.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var MAPKEY="einkaufsplaner.bonmap.v1", STATEKEY="einkaufsplaner.v1";
+  var rows=[], meta=null, seq=0;
+
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function keyOf(n){return String(n).trim().toLowerCase().replace(/\s+/g," ")}
+  function num(s){var v=parseFloat(String(s).replace(/\s/g,"").replace(",","."));return isNaN(v)?NaN:v}
+  function fmtN(n,d){return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d})}
+  function fmtV(n){return n.toLocaleString("de-DE",{maximumFractionDigits:3})}
+  var EUR=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"});
+  function money(n){return EUR.format(n)}
+  function priceText(p){return Math.abs(p*100-Math.round(p*100))<1e-6?money(p):(Math.round(p*10000)/10000).toLocaleString("de-DE",{maximumFractionDigits:4})+" €"}
+
+  // Daten aus dem Einkaufsplaner (gleicher Browser, gleiche Adresse)
+  var planner={ings:{},names:[]};
+  try{
+    var st=JSON.parse(localStorage.getItem(STATEKEY)||"null"), seen={};
+    if(st){
+      (st.ingredients||[]).forEach(function(i){planner.ings[keyOf(i.name)]=i;if(!seen[keyOf(i.name)]){seen[keyOf(i.name)]=1;planner.names.push(i.name)}});
+      (st.meals||[]).forEach(function(m){(m.items||[]).forEach(function(it){var k=keyOf(it.n);if(!seen[k]){seen[k]=1;planner.names.push(it.n)}})});
+    }
+  }catch(e){}
+  planner.names.sort(function(a,b){return a.localeCompare(b,"de")});
+  $("#ingNames").innerHTML=planner.names.map(function(n){return '<option value="'+esc(n)+'">'}).join("");
+
+  function loadMap(){try{return JSON.parse(localStorage.getItem(MAPKEY)||"{}")||{}}catch(e){return {}}}
+  function saveMap(m){try{localStorage.setItem(MAPKEY,JSON.stringify(m))}catch(e){}}
+
+  // Vorschlag: Alle Wörter einer Zutat kommen im Artikelnamen vor
+  function tokens(s){return String(s).toLowerCase().split(/[^a-zäöüß0-9]+/).filter(Boolean)}
+  function suggest(product){
+    var pt=tokens(product), best=null, bestScore=0;
+    planner.names.forEach(function(n){
+      var nt=tokens(n); if(!nt.length) return;
+      var all=nt.every(function(t){return pt.indexOf(t)>=0});
+      if(all){var sc=nt.join("").length;if(sc>bestScore){bestScore=sc;best=n}}
+    });
+    return best;
+  }
+
+  function newRow(o){
+    var r={id:++seq,product:o.product||"",qty:o.qty||1,sizeV:o.sizeV||0,sizeU:o.sizeU||"g",gpp:o.gpp||0,
+      deal:o.deal||"",reg:o.reg==null?null:o.reg,fin:o.fin==null?null:o.fin,flags:o.flags||[],
+      mode:"reg",packOverride:null,name:o.name||"",on:!!o.on,hint:!!o.hint,manual:!!o.manual};
+    if(r.reg==null&&r.fin!=null)r.reg=r.fin;
+    return r;
+  }
+  function totalFor(r){return (r.mode==="fin"&&r.fin!=null)?r.fin:r.reg}
+  function packOf(r){
+    if(r.packOverride!=null)return r.packOverride;
+    var t=totalFor(r); if(t==null||!(r.qty>0))return null;
+    return Math.round(t/r.qty*100)/100;
+  }
+  function unitOf(r){return r.sizeU==="g"?"kg":(r.sizeU==="ml"?"l":"Stück")}
+  function unitPrice(r){
+    var p=packOf(r), v=r.sizeV;
+    if(p==null||!(v>0))return null;
+    var base=r.sizeU==="Stück"?v:v/1000;
+    return Math.round(p/base*10000)/10000;
+  }
+  function hasTwo(r){return r.reg!=null&&r.fin!=null&&Math.abs(r.reg-r.fin)>0.004}
+
+  var FLAGTXT={
+    preis:"Preis nicht gefunden. Bei Mengenrabatten steht er oft erst bei der nächsten Position. Bitte trage den Packungspreis selbst ein.",
+    groesse:"Packungsgröße nicht gefunden. Bitte ergänze sie.",
+    mengenrabatt:"Mengenrabatt: Der Normalpreis gilt vermutlich für mehrere Artikel zusammen. Bitte prüfe den Packungspreis.",
+    menge:"Menge nicht gefunden, ich rechne mit 1."
+  };
+
+  function rowHtml(r){
+    var flags=r.flags.map(function(f){return '<p class="note">'+esc(FLAGTXT[f]||f)+'</p>'}).join("");
+    var sub=[];
+    if(r.qty>1)sub.push(r.qty+" × gekauft");
+    if(r.deal)sub.push(esc(r.deal));
+    var two=hasTwo(r);
+    var title=r.manual
+      ?'<input type="text" data-f="product" value="'+esc(r.product)+'" placeholder="Artikelname" aria-label="Artikelname">'
+      :'<h3>'+esc(r.product)+(r.hint?'<span class="tag">Vorschlag</span>':'')+'</h3>';
+    var h='<article class="rowcard '+(r.on?'on':'off')+'" data-id="'+r.id+'">'
+      +'<div class="rc-head"><input type="checkbox" data-f="on" aria-label="Übernehmen"'+(r.on?' checked':'')+'>'
+      +'<div class="grow">'+title+(sub.length?'<p class="sub">'+sub.join(" · ")+'</p>':'')+flags+'</div></div>'
+      +'<div class="fields">'
+      +'<div class="span2"><label>Zutat im Einkaufsplaner</label><input type="text" list="ingNames" data-f="name" value="'+esc(r.name)+'" placeholder="leer lassen, wenn nicht übernehmen" autocomplete="off"></div>'
+      +'<div><label>Packungsinhalt</label><div class="two"><input type="text" inputmode="decimal" data-f="sizeV" value="'+(r.sizeV>0?esc(fmtV(r.sizeV)):"")+'" aria-label="Packungsinhalt">'
+      +'<select data-f="sizeU" aria-label="Einheit">'+["g","ml","Stück"].map(function(u){return '<option'+(u===r.sizeU?' selected':'')+'>'+u+'</option>'}).join("")+'</select></div></div>'
+      +'<div><label>Preis pro Packung in €</label><input type="text" inputmode="decimal" data-f="pack" value="'+(packOf(r)!=null?esc(fmtN(packOf(r),2)):"")+'"></div>';
+    if(two)h+='<div class="span2"><label>Welcher Preis soll gelten?</label><select data-f="mode">'
+      +'<option value="reg"'+(r.mode==="reg"?' selected':'')+'>Normalpreis: '+esc(money(r.reg))+(r.qty>1?' gesamt':'')+'</option>'
+      +'<option value="fin"'+(r.mode==="fin"?' selected':'')+'>Aktionspreis: '+esc(money(r.fin))+(r.qty>1?' gesamt':'')+'</option></select></div>';
+    h+='</div><p class="calc" data-role="calc"></p></article>';
+    return h;
+  }
+
+  function calcText(r){
+    var up=unitPrice(r);
+    if(up==null)return r.on||r.name?"Für die Umrechnung fehlen Packungsinhalt oder Preis.":"";
+    var t="= "+priceText(up)+" pro "+unitOf(r);
+    var ex=r.name?planner.ings[keyOf(r.name)]:null;
+    if(ex){
+      if(ex.unit===unitOf(r))t+=' <small>· bisher '+esc(priceText(ex.price))+' pro '+esc(ex.unit)+'</small>';
+      else t+=' <small>· bisher '+esc(priceText(ex.price))+' pro '+esc(ex.unit)+' (andere Einheit)</small>';
+    } else if(r.name&&planner.names.length)t+=' <small>· neue Zutat</small>';
+    return t;
+  }
+  function updateCalc(r){
+    var el=document.querySelector('[data-id="'+r.id+'"] [data-role=calc]');
+    if(el)el.innerHTML=calcText(r);
+    var card=document.querySelector('[data-id="'+r.id+'"]');
+    if(card){card.classList.toggle("on",r.on);card.classList.toggle("off",!r.on)}
+    updateCount();
+  }
+  function updateCount(){
+    var n=rows.filter(function(r){return r.on&&r.name.trim()}).length;
+    $("#count").textContent=n+" von "+rows.length+" Zeilen werden übernommen";
+  }
+  function render(){
+    var hide=$("#hideOff").checked, out="";
+    rows.forEach(function(r){if(!(hide&&!r.on&&!r.name.trim()))out+=rowHtml(r)});
+    $("#rows").innerHTML=out||'<div class="empty">Keine Zeilen zum Anzeigen.</div>';
+    rows.forEach(function(r){var el=document.querySelector('[data-id="'+r.id+'"] [data-role=calc]');if(el)el.innerHTML=calcText(r)});
+    updateCount();
+  }
+
+  function showSummary(res){
+    var d=res.date?res.date.split("-").reverse().join("."):"unbekannt";
+    var h='<div class="banner"><b>'+res.items.length+' Positionen</b> gelesen · Lieferung am '+esc(d)+(res.order?' · Bestellung '+esc(res.order):'')+'</div>';
+    if(res.sumOk===true)h+='<div class="banner ok"><b>Die Summe stimmt.</b> Die Normalpreise aller Positionen ('+esc(money(res.sumRegular))+') plus Pfand ('+esc(money(res.pfand))+') ergeben die Zwischensumme der Rechnung ('+esc(money(res.zwischen))+'). Es wurde nichts übersehen.</div>';
+    else if(res.sumOk===false)h+='<div class="banner bad"><b>Die Summe stimmt nicht.</b> Die Positionen ergeben '+esc(money(res.sumRegular+res.pfand))+' (inklusive '+esc(money(res.pfand))+' Pfand), die Rechnung nennt '+esc(money(res.zwischen))+' als Zwischensumme. Eine Zeile wurde vermutlich falsch oder gar nicht gelesen. Bitte vergleiche mit der Rechnung.</div>';
+    else h+='<div class="banner bad"><b>Keine Summenprüfung möglich.</b> Die Zwischensumme der Rechnung wurde nicht gefunden. Bitte prüfe die Preise mit der Rechnung.</div>';
+    res.warnings.forEach(function(w){h+='<div class="banner bad">'+esc(w)+'</div>'});
+    $("#summary").innerHTML=h;
+  }
+
+  function applyResult(res){
+    meta={date:res.date,order:res.order};
+    var map=loadMap(), hasPlanner=planner.names.length>0;
+    rows=res.items.map(function(it){
+      var r=newRow({product:it.name,qty:it.qty,sizeV:it.size?it.size.v:0,sizeU:it.size?it.size.unit:"g",gpp:it.gpp,deal:it.deal,reg:it.regular,fin:it.final,flags:it.flags});
+      var saved=map[keyOf(it.name)];
+      if(saved){r.name=saved;r.on=true}
+      else if(hasPlanner){var s=suggest(it.name);if(s){r.name=s;r.hint=true}}
+      return r;
+    });
+    $("#result").hidden=false; $("#done").hidden=true; $("#exportErr").textContent="";
+    showSummary(res); render();
+  }
+
+  // PDF lesen
+  var pdfjsP=null;
+  function loadPdfjs(){
+    if(!pdfjsP)pdfjsP=import("./pdf.min.mjs").then(function(m){
+      m.GlobalWorkerOptions.workerSrc=new URL("./pdf.worker.min.mjs",location.href).href;return m;
+    });
+    return pdfjsP;
+  }
+  function readFile(file){
+    $("#loadErr").textContent="";
+    if(!file)return;
+    if(!/\.pdf$/i.test(file.name)&&file.type!=="application/pdf"){$("#loadErr").textContent="Bitte wähle eine PDF-Datei.";return}
+    $("#loadErr").textContent="Lese die Rechnung …";
+    Promise.all([loadPdfjs(),file.arrayBuffer()]).then(function(a){
+      return a[0].getDocument({data:new Uint8Array(a[1])}).promise;
+    }).then(function(doc){
+      var jobs=[];
+      for(var p=1;p<=doc.numPages;p++)jobs.push(doc.getPage(p).then(function(pg){return pg.getTextContent()}).then(function(tc){
+        return tc.items.map(function(i){return {s:i.str,x:i.transform[4],y:i.transform[5],h:i.height}});
+      }));
+      return Promise.all(jobs);
+    }).then(function(pages){
+      var res=BonParser.parse(pages);
+      $("#loadErr").textContent="";
+      if(!res.items.length){$("#result").hidden=true;$("#loadErr").textContent=res.warnings[0]||"Es wurden keine Positionen gefunden.";return}
+      applyResult(res);
+    }).catch(function(e){
+      $("#loadErr").textContent="Die Datei konnte nicht gelesen werden. "+(e&&e.name==="PasswordException"?"Sie ist passwortgeschützt.":"Ist es die PDF der Picnic-Rechnung? Falls du gerade offline bist: Die Leseprogramme werden beim ersten Mal aus dem Netz geladen.");
+    });
+  }
+  $("#pdf").addEventListener("change",function(e){readFile(e.target.files[0]);e.target.value=""});
+  var drop=$("#drop");
+  ["dragenter","dragover"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add("over")})});
+  ["dragleave","drop"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove("over")})});
+  drop.addEventListener("drop",function(e){var f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
+
+  // Eingaben in den Zeilen
+  function rowOf(el){var c=el.closest("[data-id]");if(!c)return null;var id=+c.getAttribute("data-id");return rows.filter(function(r){return r.id===id})[0]}
+  $("#rows").addEventListener("input",function(e){
+    var el=e.target, f=el.getAttribute("data-f"), r=rowOf(el); if(!r||!f)return;
+    if(f==="name"){
+      r.name=el.value; r.hint=false;
+      r.on=!!r.name.trim();
+      var card=el.closest("[data-id]"), cb=card.querySelector('[data-f=on]'); if(cb)cb.checked=r.on;
+      var tag=card.querySelector(".tag"); if(tag)tag.remove();
+      updateCalc(r);
+    }else if(f==="sizeV"){r.sizeV=num(el.value)>0?num(el.value):0;updateCalc(r)}
+    else if(f==="pack"){var v=num(el.value);r.packOverride=v>=0?v:null;updateCalc(r)}
+    else if(f==="product"){r.product=el.value}
+  });
+  $("#rows").addEventListener("change",function(e){
+    var el=e.target, f=el.getAttribute("data-f"), r=rowOf(el); if(!r||!f)return;
+    if(f==="on"){r.on=el.checked;if(r.on)r.hint=false;updateCalc(r);var tg=el.closest("[data-id]").querySelector(".tag");if(tg&&r.on)tg.remove()}
+    else if(f==="sizeU"){r.sizeU=el.value;updateCalc(r)}
+    else if(f==="mode"){
+      r.mode=el.value;r.packOverride=null;
+      var p=packOf(r),inp=el.closest("[data-id]").querySelector('[data-f=pack]');
+      if(inp)inp.value=p!=null?fmtN(p,2):"";
+      updateCalc(r);
+    }
+  });
+  $("#hideOff").addEventListener("change",render);
+  $("#addRow").addEventListener("click",function(){
+    rows.push(newRow({product:"",manual:true,qty:1}));
+    $("#hideOff").checked=false; render();
+    var last=document.querySelector("#rows .rowcard:last-child [data-f=product]"); if(last)last.focus();
+  });
+
+  // Preisdatei erzeugen
+  function build(){
+    var errs=[], items=[], seen={};
+    rows.forEach(function(r){
+      if(!r.on||!r.name.trim())return;
+      var label=r.product||r.name, k=keyOf(r.name);
+      if(!(r.sizeV>0)){errs.push(label+": Packungsinhalt fehlt.");return}
+      var pk=packOf(r);
+      if(pk==null||!(pk>=0)){errs.push(label+": Preis pro Packung fehlt.");return}
+      if(seen[k]){errs.push("„"+r.name.trim()+"“ ist doppelt zugeordnet ("+seen[k]+" und "+label+"). Nimm bei einer der beiden Zeilen den Haken weg.");return}
+      seen[k]=label;
+      var it={name:r.name.trim(),unit:unitOf(r),price:unitPrice(r),packSize:Math.round(r.sizeV*1000)/1000,packPrice:pk,product:r.product};
+      if(r.gpp>0&&it.unit==="Stück")it.gpp=r.gpp;
+      items.push(it);
+    });
+    return {items:items,errs:errs};
+  }
+  $("#save").addEventListener("click",function(){
+    var b=build(), err=$("#exportErr"); $("#done").hidden=true;
+    if(b.errs.length){err.textContent="Das muss noch korrigiert werden:\n"+b.errs.join("\n");return}
+    if(!b.items.length){err.textContent="Es ist noch keine Zeile zum Übernehmen ausgewählt. Gib bei den gewünschten Artikeln eine Zutat an.";return}
+    err.textContent="";
+    // Zuordnung merken
+    var map=loadMap();
+    rows.forEach(function(r){
+      if(r.manual&&!r.product.trim())return;
+      var k=keyOf(r.product); if(!k)return;
+      if(r.on&&r.name.trim())map[k]=r.name.trim();
+      else if(!r.name.trim())delete map[k];
+    });
+    saveMap(map);
+    var file={app:"einkaufsplaner",type:"preise",format:1,source:"Picnic",date:meta&&meta.date||null,order:meta&&meta.order||null,created:Date.now(),items:b.items};
+    var blob=new Blob([JSON.stringify(file,null,2)],{type:"application/json"});
+    var name="preise-picnic-"+(file.date||"bon")+".json";
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+    $("#done").hidden=false;
+    $("#done").innerHTML="<b>Gespeichert:</b> "+esc(name)+" mit "+b.items.length+" Zutaten. Öffne jetzt den <a href=\"index.html\">Einkaufsplaner</a>, gehe auf „Zutaten und Preise“ und wähle „Preisdatei laden“. Dort siehst du vor dem Übernehmen, was sich ändert.";
+  });
+})();
+</script>
+<script>
+if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
+  window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+}
+</script>
+</body>
+</html>

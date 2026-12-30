@@ -115,6 +115,14 @@ footer .hint{margin:0;flex:1 1 280px}
 .inline select{flex:1 1 160px;min-width:0}
 footer .backup{flex:1 1 100%;margin:0 0 4px}
 footer .backup.warn{color:var(--warn);font-weight:600}
+.pchg{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:flex-start;cursor:pointer}
+.pchg:last-child{border-bottom:0}
+.pchg input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none}
+.pchg small{display:block;color:var(--muted);font-size:.82rem}
+.pchg .warnline{color:var(--warn)}
+.pchg.dis{opacity:.65;cursor:default}
+#pList{max-height:55vh;overflow:auto;margin:8px 0}
+.btn.link{text-decoration:none;display:inline-block;color:var(--ink)}
 [hidden]{display:none!important}
 @media print{
   body{background:#fff;color:#000}
@@ -211,8 +219,12 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     <div class="tools">
       <h2 style="margin:0;flex:1">Zutatendatenbank</h2>
       <span class="sortslot" data-sort="ings"></span>
+      <a class="btn link" href="bon.html">Bon einlesen</a>
+      <button class="btn" id="priceImport" type="button">Preisdatei laden</button>
       <button class="btn primary" data-act="newIng" type="button">Neue Zutat</button>
+      <input type="file" id="pfile" accept="application/json,.json" hidden>
     </div>
+    <div class="status" id="ingStatus" role="status" aria-live="polite"></div>
     <p class="hint">Hinterlege Preise pro kg, Liter oder Stück. Optional kannst du Packungsangaben ergänzen. Dann kannst du in Gerichten mit „Portion“ und „Packung“ rechnen, und die Einkaufsliste zeigt dir, wie viele Packungen du kaufen musst. Kilopreis und Packungspreis hängen zusammen: Trägst du einen davon ein, rechnet die Seite den anderen aus.</p>
     <p class="hint" id="ingSortHint" hidden>Beim Sortieren nach Preis stehen kg- und Liter-Preise zuerst, Stückpreise danach.</p>
     <div id="missingBox"></div>
@@ -246,6 +258,17 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   <div class="dialog-actions">
     <button class="btn" id="mCancel" type="button">Abbrechen</button>
     <button class="btn primary" id="mSave" type="button">Gericht speichern</button>
+  </div>
+</dialog>
+
+<dialog id="pdlg">
+  <h2>Preise übernehmen</h2>
+  <p class="hint" id="pInfo"></p>
+  <div id="pList"></div>
+  <div class="err" id="pErr" role="alert"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="pCancel" type="button">Abbrechen</button>
+    <button class="btn primary" id="pApply" type="button">Übernehmen</button>
   </div>
 </dialog>
 
@@ -1068,6 +1091,87 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     };
     r.readAsText(f);e.target.value="";
   });
+  // Preisdatei aus „Bon einlesen“: Vorschau, dann nur die gewählten Preise und Packungsgrößen übernehmen
+  var pdlg=$("#pdlg"), pPlan=[];
+  function ingStatus(msg){
+    var el=$("#ingStatus"); el.textContent=msg;
+    setTimeout(function(){if(el.textContent===msg)el.textContent=""},6000);
+  }
+  function planPriceImport(d){
+    var ims=ingMap(), plan=[], same=0, bad=0;
+    d.items.forEach(function(it){
+      if(!it||typeof it.name!=="string"||!it.name.trim()||!(it.price>=0)||["kg","l","Stück"].indexOf(it.unit)<0){bad++;return}
+      var ex=ims[keyOf(it.name)], size=it.packSize>0?it.packSize:0, price=Math.round(it.price*10000)/10000, gpp=it.gpp>0?it.gpp:0, src=it.product||"";
+      if(!ex){
+        plan.push({kind:"new",name:it.name.trim(),src:src,rec:{name:it.name.trim(),price:price,unit:it.unit,gpp:gpp,packSize:size,packPortions:0},
+          text:"neu: "+priceText(price)+" pro "+baseWord(it.unit)+(size>0?", Packung "+fmt(size)+" "+packWord(it.unit):"")});
+        return;
+      }
+      if(ex.unit!==it.unit){
+        plan.push({kind:"unit",name:ex.name,src:src,rec:null,text:"Preis nicht übernommen: Bei dir steht der Preis pro "+baseWord(ex.unit)+", im Bon pro "+baseWord(it.unit)+". Passe das bei Bedarf von Hand an ("+priceText(price)+" pro "+baseWord(it.unit)+")."});
+        return;
+      }
+      var parts=[], rec={name:ex.name,price:ex.price,unit:ex.unit,gpp:ex.gpp>0?ex.gpp:0,packSize:ex.packSize>0?ex.packSize:0,packPortions:ex.packPortions>0?ex.packPortions:0}, warn="";
+      if(Math.abs(ex.price-price)>1e-6){parts.push(priceText(ex.price)+" → "+priceText(price)+" pro "+baseWord(ex.unit));rec.price=price}
+      if(size>0&&ex.packSize!==size){
+        parts.push("Packung "+(ex.packSize>0?fmt(ex.packSize)+" → ":"")+fmt(size)+" "+packWord(ex.unit));rec.packSize=size;
+        if(ex.packPortions>0)warn="Die "+pl(ex.packPortions,"Portion","Portionen")+" pro Packung bleiben eingetragen. Prüfe sie.";
+      }
+      if(!(rec.gpp>0)&&gpp>0){rec.gpp=gpp;parts.push("Gewicht pro Stück "+fmt(gpp)+" g")}
+      if(!parts.length){same++;return}
+      plan.push({kind:"upd",name:ex.name,src:src,rec:rec,text:parts.join("; "),warn:warn});
+    });
+    return {plan:plan,same:same,bad:bad};
+  }
+  function openPriceImport(d){
+    var r=planPriceImport(d); pPlan=r.plan;
+    var info=(d.source?d.source+"-Rechnung":"Preisdatei")+(d.date?" vom "+d.date.split("-").reverse().join("."):"")+". ";
+    info+=r.plan.length?"Entferne den Haken bei Änderungen, die du nicht möchtest. Alles andere in deiner Datenbank bleibt, wie es ist.":"Es gibt nichts zu übernehmen.";
+    if(r.same)info+=" "+r.same+" Zutaten haben schon genau diese Werte.";
+    if(r.bad)info+=" "+r.bad+" Einträge in der Datei waren unvollständig und wurden übersprungen.";
+    $("#pInfo").textContent=info;
+    var h="";
+    r.plan.forEach(function(c,i){
+      var dis=!c.rec;
+      h+='<label class="pchg'+(dis?' dis':'')+'"><input type="checkbox" data-i="'+i+'"'+(dis?' disabled':' checked')+'><span><b>'+esc(c.name)+'</b><small>'+esc(c.text)+'</small>'
+        +(c.warn?'<small class="warnline">'+esc(c.warn)+'</small>':'')
+        +(c.src?'<small>Artikel: '+esc(c.src)+'</small>':'')+'</span></label>';
+    });
+    $("#pList").innerHTML=h;
+    $("#pErr").textContent="";
+    $("#pApply").disabled=!r.plan.some(function(c){return c.rec});
+    if(pdlg.showModal)pdlg.showModal();else pdlg.setAttribute("open","");
+  }
+  function closePrice(){if(pdlg.close)pdlg.close();else pdlg.removeAttribute("open")}
+  $("#priceImport").addEventListener("click",function(){$("#pfile").click()});
+  $("#pfile").addEventListener("change",function(e){
+    var f=e.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      var d=null;
+      try{d=JSON.parse(r.result)}catch(err){}
+      if(d&&Array.isArray(d.meals)&&Array.isArray(d.ingredients)){alert("Das ist eine Datensicherung. Die lädst du unten mit „Daten laden“.");return}
+      if(!d||d.app!=="einkaufsplaner"||d.type!=="preise"||!Array.isArray(d.items)){alert("Das ist keine Preisdatei aus „Bon einlesen“.");return}
+      openPriceImport(d);
+    };
+    r.readAsText(f);e.target.value="";
+  });
+  $("#pCancel").addEventListener("click",closePrice);
+  $("#pApply").addEventListener("click",function(){
+    var n=0, added=0;
+    $$("#pList input[type=checkbox]").forEach(function(cb){
+      if(!cb.checked||cb.disabled)return;
+      var c=pPlan[+cb.getAttribute("data-i")]; if(!c||!c.rec)return;
+      var key=keyOf(c.rec.name), idx=-1;
+      state.ingredients.forEach(function(i,k){if(keyOf(i.name)===key)idx=k});
+      if(idx>=0)state.ingredients[idx]=c.rec;else{state.ingredients.push(c.rec);added++}
+      n++;
+    });
+    closePrice();
+    if(n){save();render();ingStatus(n+(n===1?" Zutat":" Zutaten")+" aktualisiert"+(added?" ("+added+" neu)":"")+". Denke daran, unten „Daten sichern“ zu wählen.")}
+    else ingStatus("Nichts übernommen.");
+  });
+
   $("#reset").addEventListener("click",function(){
     if(!confirm("Alle Gerichte, Preise und Auswahl löschen und die Startdaten wiederherstellen?")) return;
     seed();save();render();
