@@ -115,6 +115,10 @@ footer .hint{margin:0;flex:1 1 280px}
 .inline select{flex:1 1 160px;min-width:0}
 footer .backup{flex:1 1 100%;margin:0 0 4px}
 footer .backup.warn{color:var(--warn);font-weight:600}
+.stockcfg{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:12px 0}
+.stockcfg label{font-weight:600;margin-right:8px}
+.stockcfg input{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.stockcfg .hint{margin:8px 0 0}
 .pchg{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:flex-start;cursor:pointer}
 .pchg:last-child{border-bottom:0}
 .pchg input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none}
@@ -182,6 +186,11 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   <section id="v-stock" hidden>
     <h2>Vorrat</h2>
     <p class="hint">Trage ein, was du zuhause hast. Die Einkaufsliste zieht den Vorrat von dem ab, was du für die gewählten Gerichte brauchst. Beispiel: Du planst ein Gericht 4-mal und brauchst dafür 8 Bratwürste, hast aber 5 da. Dann stehen nur noch 3 auf der Liste.</p>
+    <div class="stockcfg">
+      <label for="sinceDate">Inventur abgeschlossen am</label>
+      <input type="date" id="sinceDate">
+      <p class="hint" id="sinceInfo"></p>
+    </div>
     <div class="layout">
       <div>
         <div class="tools">
@@ -219,7 +228,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     <div class="tools">
       <h2 style="margin:0;flex:1">Zutatendatenbank</h2>
       <span class="sortslot" data-sort="ings"></span>
-      <a class="btn link" href="bon.html">Bon einlesen</a>
+      <a class="btn link" href="bon.html">Rechnungen einlesen</a>
       <button class="btn" id="priceImport" type="button">Preisdatei laden</button>
       <button class="btn primary" data-act="newIng" type="button">Neue Zutat</button>
       <input type="file" id="pfile" accept="application/json,.json" hidden>
@@ -262,7 +271,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
 </dialog>
 
 <dialog id="pdlg">
-  <h2>Preise übernehmen</h2>
+  <h2>Aus Rechnungen übernehmen</h2>
   <p class="hint" id="pInfo"></p>
   <div id="pList"></div>
   <div class="err" id="pErr" role="alert"></div>
@@ -344,7 +353,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   ];
 
   var SEEDPORT={"Senf-Eier":2,"Spaghetti Rahm-Spinat":3,"Pasta-Schinken-Gratin":2,"Spaghetti Bolognese":3,"Spaghetti Bolognese Tradizionale":3,"Champignon Rahm-Hähnchen":3,"Rahm-Medaillons Züricher Art":3,"Rustikales Filet-Pfännchen":3,"Gratinierte Schweinemedaillons":4,"Gefüllte Champignons":3,"Rahm Geschnetzeltes":2};
-  var state={meals:[],ingredients:[],qty:{},done:{},sort:{},stock:{ing:[],meals:{}}};
+  var state={meals:[],ingredients:[],qty:{},done:{},sort:{},stock:{ing:[],meals:{}},stockCfg:{since:"",booked:{}}};
   var tab="shop", query="", editingId=null;
 
   function $(s,r){return (r||document).querySelector(s)}
@@ -372,6 +381,10 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     if(!Array.isArray(st.ing))st.ing=[];
     if(!st.meals||typeof st.meals!=="object"||Array.isArray(st.meals))st.meals={};
     state.stock=st;
+    var c=state.stockCfg||{};
+    if(typeof c.since!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(c.since))c.since="";
+    if(!c.booked||typeof c.booked!=="object"||Array.isArray(c.booked))c.booked={};
+    state.stockCfg=c;
   }
   function seed(){
     state.meals=SEED.map(function(s,i){
@@ -379,13 +392,13 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       if(SEEDPORT[s[0]])m.portions=SEEDPORT[s[0]];
       return m;
     });
-    state.ingredients=[];state.qty={};state.done={};state.sort={};state.stock={ing:[],meals:{}};normSort();normStock();
+    state.ingredients=[];state.qty={};state.done={};state.sort={};state.stock={ing:[],meals:{}};state.stockCfg={since:"",booked:{}};normSort();normStock();
   }
   function load(){
     try{
       var d=JSON.parse(localStorage.getItem(KEY));
       if(d&&Array.isArray(d.meals)&&Array.isArray(d.ingredients)){
-        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{},modified:d.modified||0,lastExport:d.lastExport||0};
+        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{},stockCfg:d.stockCfg||{},modified:d.modified||0,lastExport:d.lastExport||0};
         normSort();normStock();lastSig=dataSig();return;
       }
     }catch(e){}
@@ -394,7 +407,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
   // Zeitpunkt der letzten Änderung an Gerichten, Zutaten und Vorrat (Auswahl, Haken und Sortierung zählen nicht)
   var lastSig="";
-  function dataSig(){return JSON.stringify([state.meals,state.ingredients,state.stock])}
+  function dataSig(){return JSON.stringify([state.meals,state.ingredients,state.stock,state.stockCfg])}
   function save(){
     var sg=dataSig();
     if(sg!==lastSig){lastSig=sg;state.modified=Date.now()}
@@ -733,6 +746,11 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   function mealOf(id){var r=null;state.meals.forEach(function(m){if(m.id===id)r=m});return r}
   var sdlg=$("#sdlg"), editingStock=null;
   function renderStock(){
+    var c=state.stockCfg, nb=Object.keys(c.booked).length;
+    $("#sinceDate").value=c.since||"";
+    $("#sinceInfo").textContent=c.since
+      ?"Beim Laden einer Preisdatei kannst du Rechnungen ab diesem Tag in den Vorrat buchen. Jede Rechnung wird nur einmal gebucht"+(nb?" ("+nb+(nb===1?" Rechnung":" Rechnungen")+" bisher gebucht).":".")
+      :"Wenn deine Inventur fertig ist, trage hier das Datum ein. Danach kannst du beim Laden einer Preisdatei die gekauften Artikel in den Vorrat buchen. Ohne Datum wird nichts gebucht.";
     var list=state.stock.ing.slice().sort(function(a,b){return cmpName(a.n,b.n)});
     $("#stockIng").innerHTML=list.length?list.map(function(x){
       return '<article class="meal"><div><h3>'+esc(x.n)+'</h3><p class="sub cost">'+esc(unitAmount(x.a,x.u))+'</p></div>'
@@ -1063,7 +1081,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   // Sichern, Laden, Zurücksetzen
   $("#export").addEventListener("click",function(){
     var now=Date.now();
-    var ex={meals:state.meals,ingredients:state.ingredients,qty:state.qty,done:state.done,sort:state.sort,stock:state.stock,savedAt:now};
+    var ex={meals:state.meals,ingredients:state.ingredients,qty:state.qty,done:state.done,sort:state.sort,stock:state.stock,stockCfg:state.stockCfg,savedAt:now};
     var blob=new Blob([JSON.stringify(ex,null,2)],{type:"application/json"});
     var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="einkaufsplaner-daten.json";
     document.body.appendChild(a);a.click();document.body.removeChild(a);
@@ -1083,7 +1101,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
         else if(m>(state.lastExport||0))w.push("ACHTUNG: Auf diesem Gerät gibt es Änderungen ("+fmtDT(m)+"), die noch nicht gesichert wurden. Beim Laden gehen sie verloren.");
         if(!d.savedAt)w.push("Hinweis: Die Datei hat keinen Zeitstempel (ältere Sicherung). Ich kann nicht prüfen, ob sie aktuell ist.");
         if(!confirm((w.length?w.join("\n\n")+"\n\n":"")+"Aktuelle Daten durch die Datei ersetzen?")) return;
-        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{}};
+        state={meals:d.meals,ingredients:d.ingredients,qty:d.qty||{},done:d.done||{},sort:d.sort||{},stock:d.stock||{},stockCfg:d.stockCfg||{}};
         var t=d.savedAt||Date.now();
         state.modified=t;state.lastExport=t;
         normSort();normStock();lastSig=dataSig();persist();render();
@@ -1091,58 +1109,152 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     };
     r.readAsText(f);e.target.value="";
   });
-  // Preisdatei aus „Bon einlesen“: Vorschau, dann nur die gewählten Preise und Packungsgrößen übernehmen
-  var pdlg=$("#pdlg"), pPlan=[];
+  // Preisdatei aus „Rechnungen einlesen“: Vorschau, dann nur die gewählten Änderungen übernehmen
+  var pdlg=$("#pdlg"), pPlan=null;
   function ingStatus(msg){
     var el=$("#ingStatus"); el.textContent=msg;
-    setTimeout(function(){if(el.textContent===msg)el.textContent=""},6000);
+    setTimeout(function(){if(el.textContent===msg)el.textContent=""},8000);
   }
-  function planPriceImport(d){
-    var ims=ingMap(), plan=[], same=0, bad=0;
-    d.items.forEach(function(it){
-      if(!it||typeof it.name!=="string"||!it.name.trim()||!(it.price>=0)||["kg","l","Stück"].indexOf(it.unit)<0){bad++;return}
-      var ex=ims[keyOf(it.name)], size=it.packSize>0?it.packSize:0, price=Math.round(it.price*10000)/10000, gpp=it.gpp>0?it.gpp:0, src=it.product||"";
+  function r4(n){return Math.round(n*10000)/10000}
+  function r2(n){return Math.round(n*100)/100}
+  function dDE(iso){return iso?iso.split("-").reverse().join("."):""}
+  function mealByName(n){var r=null;state.meals.forEach(function(m){if(keyOf(m.name)===keyOf(n))r=m});return r}
+
+  // Packung und Preis einer vorhandenen Zutat auf die Einheit des Bons umrechnen (über das Gewicht pro Stück)
+  function convertPack(ex,it){
+    var size=it.packSize, pp=it.packPrice;
+    if(!(size>0)||!(pp>=0))return null;
+    if(ex.unit==="Stück"&&it.unit==="kg"&&ex.gpp>0){
+      var pcs=size/ex.gpp; return {price:r4(pp/pcs),packSize:r2(pcs),gpp:ex.gpp,note:"umgerechnet mit "+fmt(ex.gpp)+" g pro Stück"};
+    }
+    if(ex.unit==="kg"&&it.unit==="Stück"){
+      var g=ex.gpp>0?ex.gpp:(it.gpp>0?it.gpp:0); if(!g)return null;
+      var grams=size*g; return {price:r4(pp/(grams/1000)),packSize:r2(grams),gpp:g,note:"umgerechnet mit "+fmt(g)+" g pro Stück"};
+    }
+    return null;
+  }
+
+  function planImport(d){
+    var ims=ingMap(), cfg=state.stockCfg, P={ing:[],dishes:[],bons:[],same:0,sameDish:0,bad:0,hasBookings:false};
+    (d.items||[]).forEach(function(it){
+      if(!it||typeof it.name!=="string"||!it.name.trim()||!(it.price>=0)||["kg","l","Stück"].indexOf(it.unit)<0){P.bad++;return}
+      var ex=ims[keyOf(it.name)], size=it.packSize>0?it.packSize:0, price=r4(it.price), gpp=it.gpp>0?it.gpp:0, src=it.product||"";
       if(!ex){
-        plan.push({kind:"new",name:it.name.trim(),src:src,rec:{name:it.name.trim(),price:price,unit:it.unit,gpp:gpp,packSize:size,packPortions:0},
+        P.ing.push({name:it.name.trim(),src:src,rec:{name:it.name.trim(),price:price,unit:it.unit,gpp:gpp,packSize:size,packPortions:0},
           text:"neu: "+priceText(price)+" pro "+baseWord(it.unit)+(size>0?", Packung "+fmt(size)+" "+packWord(it.unit):"")});
         return;
       }
+      var rec={name:ex.name,price:ex.price,unit:ex.unit,gpp:ex.gpp>0?ex.gpp:0,packSize:ex.packSize>0?ex.packSize:0,packPortions:ex.packPortions>0?ex.packPortions:0};
+      var parts=[], warn="", off=false, np=price, ns=size, unitNote="";
       if(ex.unit!==it.unit){
-        plan.push({kind:"unit",name:ex.name,src:src,rec:null,text:"Preis nicht übernommen: Bei dir steht der Preis pro "+baseWord(ex.unit)+", im Bon pro "+baseWord(it.unit)+". Passe das bei Bedarf von Hand an ("+priceText(price)+" pro "+baseWord(it.unit)+")."});
-        return;
+        var cv=convertPack(ex,it);
+        if(cv){np=cv.price;ns=cv.packSize;if(!(rec.gpp>0))rec.gpp=cv.gpp;unitNote=cv.note}
+        else{
+          // Einheit wechselt: nur auf Wunsch
+          rec.price=price;rec.unit=it.unit;rec.packSize=size;if(!(rec.gpp>0)&&gpp>0)rec.gpp=gpp;
+          P.ing.push({name:ex.name,src:src,rec:rec,off:true,
+            text:"Einheit wechseln: bisher "+priceText(ex.price)+" pro "+baseWord(ex.unit)+(ex.packSize>0?", Packung "+fmt(ex.packSize)+" "+packWord(ex.unit):"")+" → "+priceText(price)+" pro "+baseWord(it.unit)+(size>0?", Packung "+fmt(size)+" "+packWord(it.unit):""),
+            warn:"Gerichte, die diese Zutat in "+(it.unit==="Stück"?"Gramm":"Stück")+" angeben, brauchen danach ein Gewicht pro Stück. Deshalb ist das hier nicht vorausgewählt."});
+          return;
+        }
       }
-      var parts=[], rec={name:ex.name,price:ex.price,unit:ex.unit,gpp:ex.gpp>0?ex.gpp:0,packSize:ex.packSize>0?ex.packSize:0,packPortions:ex.packPortions>0?ex.packPortions:0}, warn="";
-      if(Math.abs(ex.price-price)>1e-6){parts.push(priceText(ex.price)+" → "+priceText(price)+" pro "+baseWord(ex.unit));rec.price=price}
-      if(size>0&&ex.packSize!==size){
-        parts.push("Packung "+(ex.packSize>0?fmt(ex.packSize)+" → ":"")+fmt(size)+" "+packWord(ex.unit));rec.packSize=size;
+      if(Math.abs(ex.price-np)>1e-6){parts.push(priceText(ex.price)+" → "+priceText(np)+" pro "+baseWord(ex.unit));rec.price=np}
+      if(ns>0&&Math.abs((ex.packSize||0)-ns)>1e-6){
+        parts.push("Packung "+(ex.packSize>0?fmt(ex.packSize)+" → ":"")+fmt(ns)+" "+packWord(ex.unit));rec.packSize=ns;
         if(ex.packPortions>0)warn="Die "+pl(ex.packPortions,"Portion","Portionen")+" pro Packung bleiben eingetragen. Prüfe sie.";
       }
-      if(!(rec.gpp>0)&&gpp>0){rec.gpp=gpp;parts.push("Gewicht pro Stück "+fmt(gpp)+" g")}
-      if(!parts.length){same++;return}
-      plan.push({kind:"upd",name:ex.name,src:src,rec:rec,text:parts.join("; "),warn:warn});
+      if(!(ex.gpp>0)&&rec.gpp>0)parts.push("Gewicht pro Stück "+fmt(rec.gpp)+" g");
+      else if(!(ex.gpp>0)&&gpp>0){rec.gpp=gpp;parts.push("Gewicht pro Stück "+fmt(gpp)+" g")}
+      if(!parts.length){P.same++;return}
+      P.ing.push({name:ex.name,src:src,rec:rec,text:parts.join("; ")+(unitNote?" ("+unitNote+")":""),warn:warn});
     });
-    return {plan:plan,same:same,bad:bad};
+    (d.dishes||[]).forEach(function(g){
+      if(!g||typeof g.name!=="string"||!g.name.trim()||typeof g.ingredient!=="string"||!g.ingredient.trim()){P.bad++;return}
+      if(mealByName(g.name)){P.sameDish++;return}
+      var rec={id:"",name:g.name.trim(),items:[{n:g.ingredient.trim(),a:1,u:"Packung"}]};
+      if(g.portions>0)rec.portions=g.portions;
+      P.dishes.push({name:rec.name,rec:rec,text:"neu: 1 Packung "+g.ingredient.trim()+(g.portions>0?", "+pl(g.portions,"Portion","Portionen"):"")});
+    });
+    // Buchungen nach Rechnung
+    var by={}, order=[];
+    (d.bookings||[]).forEach(function(b){
+      if(!b||!b.order||!(b.amount>0)||typeof b.name!=="string")return;
+      if(!by[b.order]){by[b.order]={id:String(b.order),date:b.date||"",list:[]};order.push(b.order)}
+      by[b.order].list.push(b);
+    });
+    P.hasBookings=order.length>0;
+    P.noSince=!cfg.since;
+    order.forEach(function(id){
+      var g=by[id], reason="";
+      if(cfg.booked[g.id])reason="Schon gebucht"+(cfg.booked[g.id]&&cfg.booked[g.id]!=="x"?" (Rechnung vom "+dDE(cfg.booked[g.id])+")":"")+".";
+      else if(!cfg.since)reason="";
+      else if(g.date&&g.date<cfg.since)reason="Liegt vor deinem Inventurdatum ("+dDE(cfg.since)+").";
+      g.reason=reason;
+      g.off=!g.date;
+      g.text=g.list.slice(0,6).map(function(b){
+        return b.kind==="gericht"?fmt(b.amount)+"× "+b.name+" (Gericht)":fmt(b.qty||1)+"× "+b.name+" → "+fmt(b.amount)+" "+b.unit;
+      }).join("; ")+(g.list.length>6?"; … und "+(g.list.length-6)+" weitere":"");
+      P.bons.push(g);
+    });
+    return P;
+  }
+
+  function chgHtml(t,i,c,dis,off){
+    return '<label class="pchg'+(dis?' dis':'')+'"><input type="checkbox" data-t="'+t+'" data-i="'+i+'"'+(dis?' disabled':(off?'':' checked'))+'><span><b>'+esc(c.name)+'</b><small>'+esc(c.text)+'</small>'
+      +(c.warn?'<small class="warnline">'+esc(c.warn)+'</small>':'')+(c.src?'<small>Artikel: '+esc(c.src)+'</small>':'')+'</span></label>';
   }
   function openPriceImport(d){
-    var r=planPriceImport(d); pPlan=r.plan;
-    var info=(d.source?d.source+"-Rechnung":"Preisdatei")+(d.date?" vom "+d.date.split("-").reverse().join("."):"")+". ";
-    info+=r.plan.length?"Entferne den Haken bei Änderungen, die du nicht möchtest. Alles andere in deiner Datenbank bleibt, wie es ist.":"Es gibt nichts zu übernehmen.";
-    if(r.same)info+=" "+r.same+" Zutaten haben schon genau diese Werte.";
-    if(r.bad)info+=" "+r.bad+" Einträge in der Datei waren unvollständig und wurden übersprungen.";
+    var P=planImport(d); pPlan=P;
+    var info=(d.source?d.source+"-Rechnung":"Preisdatei");
+    if(d.bons&&d.bons.length>1)info+="en";
+    var dates=(d.bons||[]).map(function(b){return b.date}).filter(Boolean).sort();
+    if(dates.length)info+=" vom "+dDE(dates[0])+(dates.length>1&&dates[dates.length-1]!==dates[0]?" bis "+dDE(dates[dates.length-1]):"");
+    info+=". Entferne den Haken bei Änderungen, die du nicht möchtest. Alles andere in deiner Datenbank bleibt, wie es ist.";
+    if(P.same)info+=" "+P.same+" Zutaten haben schon genau diese Werte.";
+    if(P.sameDish)info+=" "+P.sameDish+(P.sameDish===1?" Gericht gibt":" Gerichte geben")+" es schon und bleiben unverändert.";
+    if(P.bad)info+=" "+P.bad+" Einträge in der Datei waren unvollständig und wurden übersprungen.";
     $("#pInfo").textContent=info;
     var h="";
-    r.plan.forEach(function(c,i){
-      var dis=!c.rec;
-      h+='<label class="pchg'+(dis?' dis':'')+'"><input type="checkbox" data-i="'+i+'"'+(dis?' disabled':' checked')+'><span><b>'+esc(c.name)+'</b><small>'+esc(c.text)+'</small>'
-        +(c.warn?'<small class="warnline">'+esc(c.warn)+'</small>':'')
-        +(c.src?'<small>Artikel: '+esc(c.src)+'</small>':'')+'</span></label>';
-    });
+    if(P.ing.length){h+='<h3 class="sec">Zutaten ('+P.ing.length+')</h3>';P.ing.forEach(function(c,i){h+=chgHtml("ing",i,c,false,c.off)})}
+    if(P.dishes.length){h+='<h3 class="sec">Neue Gerichte ('+P.dishes.length+')</h3>';P.dishes.forEach(function(c,i){h+=chgHtml("dish",i,c,false,false)})}
+    if(P.hasBookings){
+      h+='<h3 class="sec">In den Vorrat buchen</h3>';
+      if(P.noSince)h+='<p class="hint">Es wird nichts gebucht, weil du noch kein Inventurdatum festgelegt hast. Trage es im Reiter „Vorrat“ ein und lade die Datei danach noch einmal.</p>';
+      else P.bons.forEach(function(g,i){
+        var title="Rechnung"+(g.date?" vom "+dDE(g.date):"")+(g.id&&g.id.charAt(0)!=="d"?" (Nr. "+g.id+")":"");
+        var dis=!!g.reason;
+        h+=chgHtml("bon",i,{name:title,text:dis?g.reason:g.text,warn:(!dis&&!g.date)?"Kein Lieferdatum erkannt. Prüfe, ob diese Rechnung nach deiner Inventur liegt.":""},dis,g.off);
+      });
+    }
+    if(!h)h='<p class="hint">Es gibt nichts zu übernehmen.</p>';
     $("#pList").innerHTML=h;
     $("#pErr").textContent="";
-    $("#pApply").disabled=!r.plan.some(function(c){return c.rec});
+    $("#pApply").disabled=!$$("#pList input[type=checkbox]:not(:disabled)").length;
     if(pdlg.showModal)pdlg.showModal();else pdlg.setAttribute("open","");
   }
   function closePrice(){if(pdlg.close)pdlg.close();else pdlg.removeAttribute("open")}
+
+  // Eine Buchung in den Vorrat, mit Umrechnung auf die Einheit der Zutat
+  function applyBooking(b){
+    if(b.kind==="gericht"){
+      var m=mealByName(b.name); if(!m)return false;
+      state.stock.meals[m.id]=(state.stock.meals[m.id]||0)+b.amount; return true;
+    }
+    var ing=ingMap()[keyOf(b.name)], amount=b.amount, unit=b.unit, name=b.name;
+    if(ing){
+      name=ing.name;
+      var g=ing.gpp>0?ing.gpp:(b.gpp>0?b.gpp:0);
+      if(ing.unit==="kg"){if(unit==="Stück"){if(!g)return false;amount*=g}else if(unit==="ml")return false;unit="g"}
+      else if(ing.unit==="l"){if(unit!=="ml")return false}
+      else{if(unit==="g"){if(!g)return false;amount/=g}else if(unit==="ml")return false;unit="Stück"}
+    }
+    amount=Math.round(amount*1000)/1000;
+    var found=null;
+    state.stock.ing.forEach(function(x){if(keyOf(x.n)===keyOf(name)&&x.u===unit)found=x});
+    if(found)found.a=Math.round((found.a+amount)*1000)/1000;else state.stock.ing.push({id:uid("v"),n:name,a:amount,u:unit});
+    return true;
+  }
+
   $("#priceImport").addEventListener("click",function(){$("#pfile").click()});
   $("#pfile").addEventListener("change",function(e){
     var f=e.target.files[0]; if(!f) return;
@@ -1151,25 +1263,42 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       var d=null;
       try{d=JSON.parse(r.result)}catch(err){}
       if(d&&Array.isArray(d.meals)&&Array.isArray(d.ingredients)){alert("Das ist eine Datensicherung. Die lädst du unten mit „Daten laden“.");return}
-      if(!d||d.app!=="einkaufsplaner"||d.type!=="preise"||!Array.isArray(d.items)){alert("Das ist keine Preisdatei aus „Bon einlesen“.");return}
+      if(!d||d.app!=="einkaufsplaner"||d.type!=="preise"||!Array.isArray(d.items)){alert("Das ist keine Preisdatei aus „Rechnungen einlesen“.");return}
       openPriceImport(d);
     };
     r.readAsText(f);e.target.value="";
   });
   $("#pCancel").addEventListener("click",closePrice);
   $("#pApply").addEventListener("click",function(){
-    var n=0, added=0;
-    $$("#pList input[type=checkbox]").forEach(function(cb){
-      if(!cb.checked||cb.disabled)return;
-      var c=pPlan[+cb.getAttribute("data-i")]; if(!c||!c.rec)return;
-      var key=keyOf(c.rec.name), idx=-1;
-      state.ingredients.forEach(function(i,k){if(keyOf(i.name)===key)idx=k});
-      if(idx>=0)state.ingredients[idx]=c.rec;else{state.ingredients.push(c.rec);added++}
-      n++;
+    var P=pPlan; if(!P)return;
+    var nIng=0, nNew=0, nDish=0, nBook=0, nSkip=0, nBon=0;
+    function checked(t){return $$('#pList input[data-t="'+t+'"]').filter(function(cb){return cb.checked&&!cb.disabled}).map(function(cb){return +cb.getAttribute("data-i")})}
+    checked("ing").forEach(function(i){
+      var c=P.ing[i], key=keyOf(c.rec.name), idx=-1;
+      state.ingredients.forEach(function(x,k){if(keyOf(x.name)===key)idx=k});
+      if(idx>=0)state.ingredients[idx]=c.rec;else{state.ingredients.push(c.rec);nNew++}
+      nIng++;
+    });
+    checked("dish").forEach(function(i){
+      var c=P.dishes[i]; if(mealByName(c.rec.name))return;
+      c.rec.id=uid("m"); state.meals.push(c.rec); nDish++;
+    });
+    checked("bon").forEach(function(i){
+      var g=P.bons[i];
+      g.list.forEach(function(b){if(applyBooking(b))nBook++;else nSkip++});
+      state.stockCfg.booked[g.id]=g.date||"x"; nBon++;
     });
     closePrice();
-    if(n){save();render();ingStatus(n+(n===1?" Zutat":" Zutaten")+" aktualisiert"+(added?" ("+added+" neu)":"")+". Denke daran, unten „Daten sichern“ zu wählen.")}
+    var parts=[];
+    if(nIng)parts.push(nIng+(nIng===1?" Zutat":" Zutaten")+" aktualisiert"+(nNew?" ("+nNew+" neu)":""));
+    if(nDish)parts.push(nDish+(nDish===1?" Gericht":" Gerichte")+" angelegt");
+    if(nBon)parts.push(nBook+" Buchungen aus "+nBon+(nBon===1?" Rechnung":" Rechnungen")+" in den Vorrat"+(nSkip?" ("+nSkip+" übersprungen, weil die Einheit nicht passt)":""));
+    if(parts.length){save();render();ingStatus(parts.join(", ")+". Denke daran, unten „Daten sichern“ zu wählen.")}
     else ingStatus("Nichts übernommen.");
+  });
+  $("#sinceDate").addEventListener("change",function(e){
+    var v=e.target.value; state.stockCfg.since=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:"";
+    save();renderStock();
   });
 
   $("#reset").addEventListener("click",function(){

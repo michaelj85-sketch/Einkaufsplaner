@@ -34,7 +34,7 @@
 
   // Packungsgröße aus der kleinen Zeile unter dem Namen, z. B. "500g", "2 x 200g", "10er Pack", "1 Stück mind. 300g"
   function parseSize(s) {
-    var m, t = s.trim();
+    var m, t = s.trim().replace(/^(?:ca\.?|circa|à)\s*/i, "");
     function num(v) { return parseFloat(v.replace(",", ".")); }
     function conv(v, u) {
       u = u.toLowerCase();
@@ -142,7 +142,12 @@
           else if (sizeSeen || isDealText(l, nameX)) dealParts.push(l.s);
           else nameParts.push(l.s);
         });
+        if (!size && nameParts.length) {
+          var tm = /^(.*?)\s+((?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l))$/i.exec(nameParts[nameParts.length - 1]);
+          if (tm && parseSize(tm[2])) { size = parseSize(tm[2]); nameParts[nameParts.length - 1] = tm[1]; }
+        }
         var it = {
+          raw: b.lines.map(function (l) { return l.s; }),
           qty: q ? parseInt(q.s.trim(), 10) : 1,
           name: nameParts.join(" ").replace(/\s+/g, " ").trim(),
           size: size ? { v: size.v, unit: size.unit } : null,
@@ -175,5 +180,29 @@
     return out;
   }
 
-  return { parse: parse, parseSize: parseSize };
+  function normKey(s) { return String(s).trim().toLowerCase().replace(/\s+/g, " "); }
+  // Kennung einer Rechnung: Bestellnummer, sonst Datum und Summe
+  function bonId(b) { return b.order || ("d" + (b.date || "?") + "-" + Math.round((b.sumRegular || 0) * 100)); }
+
+  // Fasst die Positionen mehrerer Rechnungen nach Artikelname zusammen. Neueste Käufe zuerst.
+  function groupProducts(bons) {
+    var map = {}, list = [];
+    bons.forEach(function (b) {
+      b.items.forEach(function (it) {
+        var k = normKey(it.name), g = map[k];
+        if (!g) { g = map[k] = { key: k, product: it.name, occ: [] }; list.push(g); }
+        g.occ.push({ bon: bonId(b), date: b.date || "", qty: it.qty, size: it.size, gpp: it.gpp, regular: it.regular,
+          final: it.final, deal: it.deal, flags: it.flags, raw: it.raw });
+      });
+    });
+    list.forEach(function (g) {
+      g.occ.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+      g.latest = g.occ[0];
+      g.priceOcc = g.occ.filter(function (o) { return o.regular !== null; })[0] || null;
+      g.sizeOcc = g.occ.filter(function (o) { return o.size; })[0] || null;
+    });
+    return list;
+  }
+
+  return { parse: parse, parseSize: parseSize, groupProducts: groupProducts, bonId: bonId, normKey: normKey };
 });
