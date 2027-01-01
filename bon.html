@@ -115,6 +115,7 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
 </div>
 
 <datalist id="ingNames"></datalist>
+<datalist id="dishNames"></datalist>
 
 <script src="bonparser.js"></script>
 <script>
@@ -125,6 +126,12 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
   var bons=[], rows=[], seq=0, loadedFiles=[];
 
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  // Schreibweise egal: Bindestriche, Leerzeichen, Umlaute, Groß-/Kleinschreibung
+  function looseName(s){
+    s=String(s).toLowerCase().replace(/ß/g,"ss");
+    try{s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"")}catch(e){}
+    return s.replace(/[^a-z0-9]/g,"");
+  }
   function keyOf(n){return String(n).trim().toLowerCase().replace(/\s+/g," ")}
   function num(s){var v=parseFloat(String(s).replace(/\s/g,"").replace(",","."));return isNaN(v)?NaN:v}
   function fmtN(n,d){return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d})}
@@ -144,6 +151,20 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
     }
   }catch(e){}
   planner.names.sort(function(a,b){return a.localeCompare(b,"de")});
+  planner.mealNames=[]; Object.keys(planner.meals).forEach(function(k){planner.mealNames.push(planner.meals[k].name)});
+  planner.mealNames.sort(function(a,b){return a.localeCompare(b,"de")});
+  function existingDish(name){
+    var n=String(name||"").trim(); if(!n)return null;
+    if(planner.meals[keyOf(n)])return planner.meals[keyOf(n)];
+    var l=looseName(n), r=null;
+    planner.mealNames.forEach(function(x){if(!r&&looseName(x)===l)r=planner.meals[keyOf(x)]});
+    return r;
+  }
+  function dishNote(name){
+    var m=existingDish(name);
+    return m?"Dieses Gericht gibt es schon („"+m.name+"“). Es wird nicht neu angelegt. Die Packung kommt als Zutat dazu, falls sie dort noch fehlt.":"";
+  }
+  $("#dishNames").innerHTML=planner.mealNames.map(function(n){return '<option value="'+esc(n)+'">'}).join("");
   $("#ingNames").innerHTML=planner.names.map(function(n){return '<option value="'+esc(n)+'">'}).join("");
 
   function loadMap(){try{return JSON.parse(localStorage.getItem(MAPKEY)||"{}")||{}}catch(e){return {}}}
@@ -242,7 +263,7 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
       var two=hasTwo(r);
       h+='<div class="fields">';
       if(r.kind==="gericht"){
-        h+='<div class="span2"><label>Name des Gerichts</label><input type="text" data-f="dish" value="'+esc(r.dish)+'" placeholder="z. B. Hühnerfrikassee" autocomplete="off"></div>'
+        h+='<div class="span2"><label>Name des Gerichts</label><input type="text" list="dishNames" data-f="dish" value="'+esc(r.dish)+'" placeholder="z. B. Hühnerfrikassee" autocomplete="off"><p class="note" data-dishnote style="margin:4px 0 0"'+(dishNote(r.dish)?'':' hidden')+'>'+esc(dishNote(r.dish))+'</p></div>'
          +'<div><label>Portionen pro Packung</label><input type="text" inputmode="decimal" data-f="portions" value="'+esc(r.portions)+'" placeholder="optional"></div>'
          +'<div><label>Zutat (für Preis und Packung)</label><input type="text" list="ingNames" data-f="ing" value="'+esc(r.ing)+'" autocomplete="off"></div>';
       } else {
@@ -380,6 +401,7 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
     if(f==="name"){r.name=el.value;updateCalc(r)}
     else if(f==="dish"){
       r.dish=el.value;
+      var dn=cardOf(r).querySelector("[data-dishnote]");if(dn){var t=dishNote(r.dish);dn.textContent=t;dn.hidden=!t}
       if(!r.ingTouched){r.ing=r.dish;var i=cardOf(r).querySelector('[data-f=ing]');if(i)i.value=r.ing}
       updateCalc(r);
     }
@@ -429,10 +451,10 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
       if(!(r.sizeV>0)){errs.push(label+": Packungsinhalt fehlt.");return}
       var pk=packOf(r); if(pk==null||!(pk>=0)){errs.push(label+": Preis pro Packung fehlt.");return}
       if(r.kind==="gericht"){
-        var dk=keyOf(r.dish);
+        var ex=existingDish(r.dish), dname=ex?ex.name:r.dish.trim(), dk=looseName(dname);
         if(dishes[dk]){errs.push("Das Gericht „"+r.dish.trim()+"“ kommt zweimal vor ("+dishes[dk].src+" und "+label+").");return}
         var po=num(r.portions);
-        dishes[dk]={name:r.dish.trim(),portions:po>0?po:0,ingredient:nm,src:label};
+        dishes[dk]={name:dname,portions:po>0?po:0,ingredient:nm,src:label,exists:!!ex};
       }
       var k=keyOf(nm), it={name:nm,unit:unitOf(r),price:unitPrice(r),packSize:Math.round(r.sizeV*1000)/1000,packPrice:pk,product:r.product,_d:latestDate(r)};
       if(r.gpp>0&&it.unit==="Stück")it.gpp=r.gpp;
@@ -442,13 +464,13 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
       } else ing[k]=it;
       if(r.book){
         r.occ.forEach(function(o){
-          if(r.kind==="gericht")bookings.push({order:o.bon,date:o.date||null,kind:"gericht",name:r.dish.trim(),amount:o.qty,unit:"x",qty:o.qty,product:r.product});
+          if(r.kind==="gericht")bookings.push({order:o.bon,date:o.date||null,kind:"gericht",name:(existingDish(r.dish)||{name:r.dish.trim()}).name,ingredient:nm,amount:o.qty,unit:"x",qty:o.qty,packAmount:o.size?Math.round(o.qty*o.size.v*1000)/1000:undefined,packUnit:o.size?o.size.unit:undefined,product:r.product});
           else if(o.size)bookings.push({order:o.bon,date:o.date||null,kind:"zutat",name:nm,amount:Math.round(o.qty*o.size.v*1000)/1000,unit:o.size.unit,qty:o.qty,gpp:(o.gpp||o.size.gpp||0)||undefined,product:r.product});
         });
       }
     });
     var items=Object.keys(ing).map(function(k){var x=ing[k];delete x._d;return x});
-    return {items:items,dishes:Object.keys(dishes).map(function(k){var d=dishes[k];delete d.src;return d}),bookings:bookings,errs:errs,notes:notes};
+    return {items:items,dishes:Object.keys(dishes).map(function(k){var d=dishes[k];delete d.src;delete d.exists;return d}),bookings:bookings,errs:errs,notes:notes};
   }
   $("#save").addEventListener("click",function(){
     var b=build(), err=$("#exportErr"); $("#done").hidden=true;

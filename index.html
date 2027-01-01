@@ -217,6 +217,8 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     <div class="tools">
       <h2 style="margin:0;flex:1">Gerichtedatenbank</h2>
       <span class="sortslot" data-sort="meals"></span>
+      <button class="btn" data-act="dupMeals" type="button">Doppelte prüfen</button>
+      <button class="btn" data-act="fixMeals" type="button">Fix-Produkte zuordnen</button>
       <button class="btn primary" data-act="newMeal" type="button">Neues Gericht</button>
     </div>
     <p class="hint">Trage die Zutaten so ein, wie sie für das Gericht einmal gekocht gebraucht werden. Mit der Anzahl der Portionen siehst du die Kosten pro Portion und kannst Gerichte besser vergleichen. Beim Sortieren nach Preis zählt der Preis pro Portion, bei Gerichten ohne Portionsangabe der Preis pro Gericht.</p>
@@ -278,6 +280,16 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   <div class="dialog-actions">
     <button class="btn" id="pCancel" type="button">Abbrechen</button>
     <button class="btn primary" id="pApply" type="button">Übernehmen</button>
+  </div>
+</dialog>
+
+<dialog id="ddlg">
+  <h2 id="dTitle">Doppelte Gerichte</h2>
+  <p class="hint" id="dInfo"></p>
+  <div id="dList"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="dCancel" type="button">Schließen</button>
+    <button class="btn primary" id="dApply" type="button">Markierte löschen</button>
   </div>
 </dialog>
 
@@ -1042,6 +1054,8 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       if(!confirm("Dieses Gericht löschen?")) return;
       state.meals=state.meals.filter(function(m){return m.id!==id});delete state.qty[id];delete state.stock.meals[id];
     }
+    else if(act==="dupMeals"){openDupes();return}
+    else if(act==="fixMeals"){openFixes();return}
     else if(act==="newStock"){openStock();return}
     else if(act==="editStock"){openStock(id);return}
     else if(act==="delStock"){
@@ -1152,7 +1166,110 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   function r4(n){return Math.round(n*10000)/10000}
   function r2(n){return Math.round(n*100)/100}
   function dDE(iso){return iso?iso.split("-").reverse().join("."):""}
-  function mealByName(n){var r=null;state.meals.forEach(function(m){if(keyOf(m.name)===keyOf(n))r=m});return r}
+  // Schreibweise egal: Bindestriche, Leerzeichen, Umlaute, Groß-/Kleinschreibung
+  function looseName(s){
+    s=String(s).toLowerCase().replace(/ß/g,"ss");
+    try{s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"")}catch(e){}
+    return s.replace(/[^a-z0-9]/g,"");
+  }
+  function mealByName(n){
+    var r=null;state.meals.forEach(function(m){if(keyOf(m.name)===keyOf(n))r=m});
+    if(r)return r;
+    var l=looseName(n);if(!l)return null;
+    state.meals.forEach(function(m){if(!r&&looseName(m.name)===l)r=m});
+    return r;
+  }
+
+  // Doppelte Gerichte finden und aufräumen
+  var dupPlan=[], dupMode="dup";
+  function findFixes(){
+    var out=[], ims=state.ingredients;
+    state.meals.forEach(function(m){
+      if(isPackOnly(m))return;
+      var lm=looseName(m.name);
+      ims.forEach(function(ing){
+        var li=looseName(ing.name); if(li.length<6||!(ing.packSize>0)||hasIng(m,ing.name))return;
+        if(li===lm)out.push({meal:m,ing:ing.name,sure:true});
+        else if(lm.indexOf(li)===0)out.push({meal:m,ing:ing.name,sure:false});
+      });
+    });
+    // pro Gericht nur ein Vorschlag, der genaue Treffer zuerst
+    var seen={};out.sort(function(a,b){return (b.sure?1:0)-(a.sure?1:0)});
+    return out.filter(function(p){if(seen[p.meal.id])return false;seen[p.meal.id]=1;return true});
+  }
+  function openFixes(){
+    dupMode="fix"; dupPlan=findFixes();
+    $("#dTitle").textContent="Fix-Produkte zu Gerichten";
+    $("#dInfo").textContent=dupPlan.length
+      ?"Diese Gerichte haben noch kein Fix-Produkt als Zutat, obwohl es eine Zutat mit passendem Namen gibt. Mit Haken wird „1 Packung“ des Fix-Produkts zum Gericht hinzugefügt. Die Kosten pro Portion werden dadurch genauer. Mach vorher am besten eine Sicherung mit „Daten sichern“."
+      :"Es gibt keine Gerichte, bei denen ein passendes Fix-Produkt fehlt.";
+    $("#dList").innerHTML=dupPlan.map(function(p,i){
+      return '<label class="pchg"><input type="checkbox" data-i="'+i+'"'+(p.sure?' checked':'')+'><span><b>'+esc(p.meal.name)+'</b><small>hinzufügen: 1 Packung '+esc(p.ing)+'</small>'+(p.sure?'':'<small class="warnline">Nur ähnlicher Name, nicht vorausgewählt.</small>')+'</span></label>';
+    }).join("");
+    $("#dApply").textContent="Markierte hinzufügen";$("#dApply").hidden=!dupPlan.length;
+    var d=$("#ddlg");if(d.showModal)d.showModal();else d.setAttribute("open","");
+  }
+  function hasIng(m,n){var l=looseName(n);return m.items.some(function(it){return looseName(it.n)===l})}
+  function isPackOnly(m){return m.items.length===1&&m.items[0].u==="Packung"}
+  function findDuplicates(){
+    var out=[], used={};
+    var by={};state.meals.forEach(function(m){var l=looseName(m.name);(by[l]=by[l]||[]).push(m)});
+    Object.keys(by).forEach(function(l){
+      var g=by[l]; if(g.length<2)return;
+      g.sort(function(a,b){return b.items.length-a.items.length}); // das ausführlichste bleibt
+      for(var i=1;i<g.length;i++){out.push({del:g[i],keep:g[0],sure:true});used[g[i].id]=1}
+    });
+    state.meals.forEach(function(s){
+      if(used[s.id]||!isPackOnly(s))return;
+      var ls=looseName(s.name); if(ls.length<6)return;
+      state.meals.forEach(function(o){
+        if(o===s||used[s.id]||used[o.id]||isPackOnly(o))return;
+        var lo=looseName(o.name);
+        if(lo!==ls&&lo.indexOf(ls)===0){out.push({del:s,keep:o,sure:false});used[s.id]=1}
+      });
+    });
+    return out;
+  }
+  function itemsShort(m){return isPackOnly(m)?"nur 1 Packung "+m.items[0].n:pl(m.items.length,"Zutat","Zutaten")}
+  function openDupes(){
+    dupMode="dup"; dupPlan=findDuplicates();
+    $("#dTitle").textContent="Doppelte Gerichte";$("#dApply").textContent="Markierte löschen";
+    $("#dInfo").textContent=dupPlan.length
+      ?"Diese Gerichte sehen doppelt aus. Bei den markierten ist es sicher, bei den anderen prüfe es bitte selbst. Gelöscht wird jeweils das erste, das zweite bleibt. Der Vorrat des gelöschten Gerichts wird auf das bleibende übertragen. Mach vorher am besten eine Sicherung mit „Daten sichern“."
+      :"Es wurden keine doppelten Gerichte gefunden.";
+    $("#dList").innerHTML=dupPlan.map(function(p,i){
+      return '<label class="pchg"><input type="checkbox" data-i="'+i+'"'+(p.sure?' checked':'')+'><span><b>Löschen: '+esc(p.del.name)+'</b><small>'+esc(itemsShort(p.del))+'</small><small>Bleibt: '+esc(p.keep.name)+' ('+esc(itemsShort(p.keep))+')</small>'+(p.sure?'':'<small class="warnline">Nur ähnlicher Name, nicht vorausgewählt.</small>')+'</span></label>';
+    }).join("");
+    $("#dApply").hidden=!dupPlan.length;
+    var d=$("#ddlg");if(d.showModal)d.showModal();else d.setAttribute("open","");
+  }
+  function closeDupes(){var d=$("#ddlg");if(d.close)d.close();else d.removeAttribute("open")}
+  function applyFixes(){
+    var n=0;
+    $$("#dList input").forEach(function(c){
+      if(!c.checked)return; var p=dupPlan[+c.getAttribute("data-i")]; if(!p)return;
+      var m=mealByName(p.meal.name); if(!m||hasIng(m,p.ing))return;
+      m.items.push({n:p.ing,a:1,u:"Packung"});n++;
+    });
+    save();closeDupes();render();
+    alert(n?n+(n===1?" Gericht aktualisiert.":" Gerichte aktualisiert.")+" Denk an „Daten sichern“.":"Nichts geändert.");
+  }
+  function applyDupes(){
+    if(dupMode==="fix"){applyFixes();return}
+    var n=0;
+    $$("#dList input").forEach(function(c){
+      if(!c.checked)return; var p=dupPlan[+c.getAttribute("data-i")]; if(!p)return;
+      var id=p.del.id, k=p.keep.id;
+      if(state.stock.meals[id]>0)state.stock.meals[k]=(state.stock.meals[k]||0)+state.stock.meals[id];
+      delete state.stock.meals[id];
+      if(state.qty[id]>0)state.qty[k]=(state.qty[k]||0)+state.qty[id];
+      delete state.qty[id]; delete state.done[id];
+      state.meals=state.meals.filter(function(m){return m.id!==id});n++;
+    });
+    save();closeDupes();render();
+    alert(n?n+(n===1?" doppeltes Gericht gelöscht.":" doppelte Gerichte gelöscht.")+" Denk an „Daten sichern“.":"Nichts gelöscht.");
+    if(n&&findFixes().length)openFixes();
+  }
 
   // Packung und Preis einer vorhandenen Zutat auf die Einheit des Bons umrechnen (über das Gewicht pro Stück)
   function convertPack(ex,it){
@@ -1169,7 +1286,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   }
 
   function planImport(d){
-    var ims=ingMap(), cfg=state.stockCfg, P={ing:[],dishes:[],bons:[],same:0,sameDish:0,bad:0,hasBookings:false};
+    var ims=ingMap(), cfg=state.stockCfg, P={ing:[],dishes:[],bons:[],same:0,sameDish:0,sameNames:[],links:[],bad:0,hasBookings:false};
     (d.items||[]).forEach(function(it){
       if(!it||typeof it.name!=="string"||!it.name.trim()||!(it.price>=0)||["kg","l","Stück"].indexOf(it.unit)<0){P.bad++;return}
       var ex=ims[keyOf(it.name)], size=it.packSize>0?it.packSize:0, price=r4(it.price), gpp=it.gpp>0?it.gpp:0, src=it.product||"";
@@ -1204,7 +1321,13 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     });
     (d.dishes||[]).forEach(function(g){
       if(!g||typeof g.name!=="string"||!g.name.trim()||typeof g.ingredient!=="string"||!g.ingredient.trim()){P.bad++;return}
-      if(mealByName(g.name)){P.sameDish++;return}
+      var exM=mealByName(g.name);
+      if(exM){
+        P.sameDish++;if(exM.name!==g.name.trim())P.sameNames.push("„"+g.name.trim()+"“ = „"+exM.name+"“");
+        if(!isPackOnly(exM)&&!hasIng(exM,g.ingredient)){
+          P.links.push({name:exM.name,meal:exM,ing:g.ingredient.trim(),text:"1 Packung "+g.ingredient.trim()+" als Zutat hinzufügen"});
+        }
+        return}
       var rec={id:"",name:g.name.trim(),items:[{n:g.ingredient.trim(),a:1,u:"Packung"}]};
       if(g.portions>0)rec.portions=g.portions;
       P.dishes.push({name:rec.name,rec:rec,text:"neu: 1 Packung "+g.ingredient.trim()+(g.portions>0?", "+pl(g.portions,"Portion","Portionen"):"")});
@@ -1226,6 +1349,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       g.reason=reason;
       g.off=!g.date;
       g.text=g.list.slice(0,6).map(function(b){
+        if(b.kind==="gericht"){var bm=mealByName(b.name);if(bm&&!isPackOnly(bm)&&b.ingredient&&b.packAmount>0)return fmt(b.qty||b.amount)+"× "+b.ingredient+" (für "+bm.name+") → "+fmt(b.packAmount)+" "+b.packUnit}
         return b.kind==="gericht"?fmt(b.amount)+"× "+b.name+" (Gericht)":fmt(b.qty||1)+"× "+b.name+" → "+fmt(b.amount)+" "+b.unit;
       }).join("; ")+(g.list.length>6?"; … und "+(g.list.length-6)+" weitere":"");
       P.bons.push(g);
@@ -1245,11 +1369,12 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     if(dates.length)info+=" vom "+dDE(dates[0])+(dates.length>1&&dates[dates.length-1]!==dates[0]?" bis "+dDE(dates[dates.length-1]):"");
     info+=". Entferne den Haken bei Änderungen, die du nicht möchtest. Alles andere in deiner Datenbank bleibt, wie es ist.";
     if(P.same)info+=" "+P.same+" Zutaten haben schon genau diese Werte.";
-    if(P.sameDish)info+=" "+P.sameDish+(P.sameDish===1?" Gericht gibt":" Gerichte geben")+" es schon und bleiben unverändert.";
+    if(P.sameDish)info+=" "+P.sameDish+(P.sameDish===1?" Gericht gibt":" Gerichte geben")+" es schon und bleiben unverändert"+(P.sameNames.length?" ("+P.sameNames.join(", ")+")":"")+".";
     if(P.bad)info+=" "+P.bad+" Einträge in der Datei waren unvollständig und wurden übersprungen.";
     $("#pInfo").textContent=info;
     var h="";
     if(P.ing.length){h+='<h3 class="sec">Zutaten ('+P.ing.length+')</h3>';P.ing.forEach(function(c,i){h+=chgHtml("ing",i,c,false,c.off)})}
+    if(P.links.length){h+='<h3 class="sec">Fix-Produkt zu Gerichten hinzufügen ('+P.links.length+')</h3>';P.links.forEach(function(c,i){h+=chgHtml("link",i,c,false,false)})}
     if(P.dishes.length){h+='<h3 class="sec">Neue Gerichte ('+P.dishes.length+')</h3>';P.dishes.forEach(function(c,i){h+=chgHtml("dish",i,c,false,false)})}
     if(P.hasBookings){
       h+='<h3 class="sec">In den Vorrat buchen</h3>';
@@ -1271,7 +1396,10 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   // Eine Buchung in den Vorrat, mit Umrechnung auf die Einheit der Zutat
   function applyBooking(b){
     if(b.kind==="gericht"){
-      var m=mealByName(b.name); if(!m)return false;
+      var m=mealByName(b.name);
+      if(m&&!isPackOnly(m)&&b.ingredient&&b.packAmount>0) // Fix-Gericht: die Packung gehört als Zutat in den Vorrat
+        return applyBooking({kind:"zutat",name:b.ingredient,amount:b.packAmount,unit:b.packUnit,qty:b.qty,gpp:b.gpp});
+      if(!m)return false;
       state.stock.meals[m.id]=(state.stock.meals[m.id]||0)+b.amount; return true;
     }
     var ing=ingMap()[keyOf(b.name)], amount=b.amount, unit=b.unit, name=b.name;
@@ -1303,9 +1431,11 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     r.readAsText(f);e.target.value="";
   });
   $("#pCancel").addEventListener("click",closePrice);
+  $("#dCancel").addEventListener("click",closeDupes);
+  $("#dApply").addEventListener("click",applyDupes);
   $("#pApply").addEventListener("click",function(){
     var P=pPlan; if(!P)return;
-    var nIng=0, nNew=0, nDish=0, nBook=0, nSkip=0, nBon=0;
+    var nLink=0, nIng=0, nNew=0, nDish=0, nBook=0, nSkip=0, nBon=0;
     function checked(t){return $$('#pList input[data-t="'+t+'"]').filter(function(cb){return cb.checked&&!cb.disabled}).map(function(cb){return +cb.getAttribute("data-i")})}
     checked("ing").forEach(function(i){
       var c=P.ing[i], key=keyOf(c.rec.name), idx=-1;
@@ -1317,6 +1447,10 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       var c=P.dishes[i]; if(mealByName(c.rec.name))return;
       c.rec.id=uid("m"); state.meals.push(c.rec); nDish++;
     });
+    checked("link").forEach(function(i){
+      var c=P.links[i], m=mealByName(c.name); if(!m||hasIng(m,c.ing))return;
+      m.items.push({n:c.ing,a:1,u:"Packung"}); nLink++;
+    });
     checked("bon").forEach(function(i){
       var g=P.bons[i];
       g.list.forEach(function(b){if(applyBooking(b))nBook++;else nSkip++});
@@ -1325,6 +1459,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     closePrice();
     var parts=[];
     if(nIng)parts.push(nIng+(nIng===1?" Zutat":" Zutaten")+" aktualisiert"+(nNew?" ("+nNew+" neu)":""));
+    if(nLink)parts.push(nLink+(nLink===1?" Gericht hat":" Gerichte haben")+" jetzt das Fix-Produkt als Zutat");
     if(nDish)parts.push(nDish+(nDish===1?" Gericht":" Gerichte")+" angelegt");
     if(nBon)parts.push(nBook+" Buchungen aus "+nBon+(nBon===1?" Rechnung":" Rechnungen")+" in den Vorrat"+(nSkip?" ("+nSkip+" übersprungen, weil die Einheit nicht passt)":""));
     if(parts.length){save();render();ingStatus(parts.join(", ")+". Denke daran, unten „Daten sichern“ zu wählen.")}
