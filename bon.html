@@ -169,7 +169,7 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
 
   function rowFromGroup(g,old,map){
     var po=g.priceOcc||g.latest, so=g.sizeOcc;
-    var r={id:old?old.id:++seq,key:g.key,product:g.product,occ:g.occ,manual:false,
+    var r={id:old?old.id:++seq,key:g.key,keys:g.keys,product:g.product,occ:g.occ,manual:false,
       qty:po.qty||1,reg:g.priceOcc?g.priceOcc.regular:null,fin:g.priceOcc?g.priceOcc.final:null,
       sizeV:so?so.size.v:0,sizeU:so?so.size.unit:"g",gpp:so&&so.gpp?so.gpp:(so&&so.size.gpp)||0,
       deal:g.latest.deal||"",mode:"reg",packOverride:null,kind:"",name:"",dish:"",portions:"",ing:"",ingTouched:false,book:true,sugg:null,flags:[]};
@@ -183,6 +183,7 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
       return r;
     }
     var saved=map[g.key];
+    (g.keys||[]).forEach(function(k){if(!saved&&map[k])saved=map[k]});
     if(typeof saved==="string")saved={k:"zutat",n:saved};
     if(saved&&saved.k){
       r.kind=saved.k;r.name=saved.n||"";r.dish=saved.d||"";r.portions=saved.p||"";r.ing=saved.i||saved.n||"";r.ingTouched=!!saved.i&&saved.i!==saved.d;
@@ -313,10 +314,11 @@ details.raw pre{margin:6px 0 0;white-space:pre-wrap;background:var(--bg);border:
   }
 
   function regroup(){
-    var map=loadMap(), old={}; rows.forEach(function(r){if(!r.manual)old[r.key]=r});
+    var map=loadMap(), old={}; rows.forEach(function(r){if(!r.manual)(r.keys||[r.key]).forEach(function(k){old[k]=r})});
     var manual=rows.filter(function(r){return r.manual});
     var groups=BonParser.groupProducts(bons);
-    rows=groups.map(function(g){return rowFromGroup(g,old[g.key],map)}).concat(manual);
+    groups.sort(function(a,b){return a.product.localeCompare(b.product,"de",{sensitivity:"base"})});
+    rows=groups.map(function(g){var o=null;(g.keys||[g.key]).forEach(function(k){if(!o&&old[k])o=old[k]});return rowFromGroup(g,o,map)}).concat(manual);
     $("#result").hidden=!bons.length&&!manual.length;
     $("#done").hidden=true; $("#exportErr").textContent="";
     showSummary(); render();

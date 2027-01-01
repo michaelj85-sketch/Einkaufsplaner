@@ -181,6 +181,12 @@
   }
 
   function normKey(s) { return String(s).trim().toLowerCase().replace(/\s+/g, " "); }
+  // Lockerer Schlüssel: gleiche Artikel trotz kleiner Schreibunterschiede (Größenangaben, Satzzeichen, Groß-/Kleinschreibung)
+  function looseKey(s) {
+    return String(s).toLowerCase().replace(/ß/g, "ss")
+      .replace(/\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:kg|g|ml|l|cl|stück|stk|er)\b/g, " ")
+      .replace(/[^a-z0-9äöüé]+/g, " ").trim();
+  }
   // Kennung einer Rechnung: Bestellnummer, sonst Datum und Summe
   function bonId(b) { return b.order || ("d" + (b.date || "?") + "-" + Math.round((b.sumRegular || 0) * 100)); }
 
@@ -189,20 +195,23 @@
     var map = {}, list = [];
     bons.forEach(function (b) {
       b.items.forEach(function (it) {
-        var k = normKey(it.name), g = map[k];
-        if (!g) { g = map[k] = { key: k, product: it.name, occ: [] }; list.push(g); }
-        g.occ.push({ bon: bonId(b), date: b.date || "", qty: it.qty, size: it.size, gpp: it.gpp, regular: it.regular,
+        var k = looseKey(it.name) || normKey(it.name), g = map[k];
+        if (!g) { g = map[k] = { key: normKey(it.name), keys: [], product: it.name, occ: [] }; list.push(g); }
+        var nk = normKey(it.name); if (g.keys.indexOf(nk) < 0) g.keys.push(nk);
+        g.occ.push({ name: it.name, bon: bonId(b), date: b.date || "", qty: it.qty, size: it.size, gpp: it.gpp, regular: it.regular,
           final: it.final, deal: it.deal, flags: it.flags, raw: it.raw });
       });
     });
     list.forEach(function (g) {
       g.occ.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
       g.latest = g.occ[0];
+      g.product = g.latest.name; // Name der jüngsten Rechnung
+      g.key = normKey(g.product);
       g.priceOcc = g.occ.filter(function (o) { return o.regular !== null; })[0] || null;
       g.sizeOcc = g.occ.filter(function (o) { return o.size; })[0] || null;
     });
     return list;
   }
 
-  return { parse: parse, parseSize: parseSize, groupProducts: groupProducts, bonId: bonId, normKey: normKey };
+  return { parse: parse, parseSize: parseSize, groupProducts: groupProducts, bonId: bonId, normKey: normKey, looseKey: looseKey };
 });
