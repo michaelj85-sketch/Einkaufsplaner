@@ -2,7 +2,7 @@
 // Bei bestehender Verbindung wird immer die neueste Version geladen,
 // ohne Verbindung die zuletzt gespeicherte.
 // Bei einer neuen App-Version die Nummer unten erhöhen.
-var CACHE = "einkaufsplaner-v6";
+var CACHE = "einkaufsplaner-v7";
 var FILES = ["./", "./index.html", "./bon.html", "./bonparser.js", "./pdf.min.mjs", "./pdf.worker.min.mjs", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {

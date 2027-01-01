@@ -319,6 +319,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     <div><label for="sAmount">Menge</label><input type="text" id="sAmount" inputmode="decimal" placeholder="z. B. 5"></div>
     <div><label for="sUnit">Einheit</label><select id="sUnit"></select></div>
   </div>
+  <p class="hint" id="sPackHint" style="margin-top:10px;font-weight:600"></p>
   <p class="hint" style="margin-top:10px">Nimm am besten dieselbe Einheit, in der die Gerichte die Zutat brauchen. „Portion“ und „Packung“ funktionieren, wenn bei der Zutat Packungsangaben hinterlegt sind.</p>
   <div class="err" id="sErr" role="alert"></div>
   <div class="dialog-actions">
@@ -745,6 +746,31 @@ footer .backup.warn{color:var(--warn);font-weight:600}
   }
   function mealOf(id){var r=null;state.meals.forEach(function(m){if(m.id===id)r=m});return r}
   var sdlg=$("#sdlg"), editingStock=null;
+  // Packungsinhalt einer Zutat in der Einheit des Vorrats (g, ml, Stück), sonst 0
+  function stockPackSize(name,u){
+    var ing=ingMap()[keyOf(name)];
+    if(!ing||!(ing.packSize>0))return 0;
+    if((ing.unit==="kg"&&u==="g")||(ing.unit==="l"&&u==="ml")||(ing.unit==="Stück"&&u==="Stück"))return ing.packSize;
+    return 0;
+  }
+  function packsText(a,ps){
+    var n=Math.round(a/ps*100)/100;
+    return pl(n,"Packung","Packungen")+" à "+fmt(ps);
+  }
+  function updateStockHint(){
+    var name=$("#sName").value.trim(), u=$("#sUnit").value, a=num($("#sAmount").value), el=$("#sPackHint");
+    var base=u==="Packung"?null:(u==="kg"?"g":u==="l"?"ml":u);
+    var ing=name?ingMap()[keyOf(name)]:null, txt="";
+    if(ing&&ing.packSize>0){
+      var fam=ing.unit==="kg"?"g":ing.unit==="l"?"ml":"Stück", w=fam;
+      if(u==="Packung"){ if(a>0)txt="= "+fmt(a*ing.packSize)+" "+w+" (Packung à "+fmt(ing.packSize)+" "+w+")"; else txt="Eine Packung hat "+fmt(ing.packSize)+" "+w+"." }
+      else if(a>0){
+        var amt=u==="kg"||u==="l"?a*1000:a, ub=u==="kg"?"g":u==="l"?"ml":u;
+        if(ub===fam)txt="= "+packsText(amt,ing.packSize)+" "+w;
+      }
+    } else if(ing&&u==="Packung")txt="Für diese Zutat ist noch kein Packungsinhalt hinterlegt. Die Packungen werden daher nur gezählt und nicht in Gramm umgerechnet.";
+    el.textContent=txt;
+  }
   function renderStock(){
     var c=state.stockCfg, nb=Object.keys(c.booked).length;
     $("#sinceDate").value=c.since||"";
@@ -753,7 +779,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       :"Wenn deine Inventur fertig ist, trage hier das Datum ein. Danach kannst du beim Laden einer Preisdatei die gekauften Artikel in den Vorrat buchen. Ohne Datum wird nichts gebucht.";
     var list=state.stock.ing.slice().sort(function(a,b){return cmpName(a.n,b.n)});
     $("#stockIng").innerHTML=list.length?list.map(function(x){
-      return '<article class="meal"><div><h3>'+esc(x.n)+'</h3><p class="sub cost">'+esc(unitAmount(x.a,x.u))+'</p></div>'
+      return '<article class="meal"><div><h3>'+esc(x.n)+'</h3><p class="sub cost">'+esc(unitAmount(x.a,x.u))+'</p>'+stockPackLine(x)+'</div>'
         +'<div class="btns"><button class="btn small" data-act="editStock" data-id="'+esc(x.id)+'" type="button">Bearbeiten</button>'
         +'<button class="btn small danger" data-act="delStock" data-id="'+esc(x.id)+'" type="button">Löschen</button></div></article>';
     }).join(""):'<div class="empty">Noch nichts im Vorrat. Mit „Zutat hinzufügen“ trägst du ein, was du zuhause hast.</div>';
@@ -769,6 +795,10 @@ footer .backup.warn{color:var(--warn);font-weight:600}
         +'<div class="step"><button data-act="stockMinus" data-id="'+esc(id)+'" type="button" aria-label="Eins weniger">−</button><span>'+state.stock.meals[id]+'×</span><button data-act="stockPlus" data-id="'+esc(id)+'" type="button" aria-label="Eins mehr">+</button></div></article>';
     }).join(""):'<div class="empty">Noch keine Gerichte im Vorrat.</div>';
   }
+  function stockPackLine(x){
+    var ps=stockPackSize(x.n,x.u); if(!ps)return "";
+    return '<p class="sub">= '+esc(packsText(x.a,ps)+" "+(x.u))+'</p>';
+  }
   function openStock(id){
     editingStock=id||null;
     var x=null; state.stock.ing.forEach(function(i){if(i.id===id)x=i});
@@ -776,7 +806,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     $("#sName").value=x?x.n:"";
     $("#sAmount").value=x?String(x.a).replace(".",","):"";
     $("#sUnit").value=x?x.u:"g";
-    $("#sErr").textContent="";
+    $("#sErr").textContent=""; updateStockHint();
     if(sdlg.showModal)sdlg.showModal();else sdlg.setAttribute("open","");
     (x?$("#sAmount"):$("#sName")).focus();
   }
@@ -786,6 +816,10 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     if(!name){err.textContent="Bitte gib eine Zutat an.";return}
     if(!(a>0)){err.textContent="Bitte gib eine Menge größer als 0 an.";return}
     if(u==="kg"){a*=1000;u="g"}else if(u==="l"){a*=1000;u="ml"}
+    if(u==="Packung"){
+      var ing0=ingMap()[keyOf(name)];
+      if(ing0&&ing0.packSize>0){a=Math.round(a*ing0.packSize*1000)/1000;u=ing0.unit==="kg"?"g":ing0.unit==="l"?"ml":"Stück";name=ing0.name}
+    }
     if(editingStock){
       state.stock.ing.forEach(function(x){if(x.id===editingStock){x.n=name;x.a=a;x.u=u}});
     } else {
@@ -1306,6 +1340,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     seed();save();render();
   });
 
+  ["#sName","#sAmount","#sUnit"].forEach(function(s){$(s).addEventListener("input",updateStockHint);$(s).addEventListener("change",updateStockHint)});
   $("#sUnit").innerHTML=UNITS.map(function(u){return '<option>'+u+'</option>'}).join("");
   $("#sCancel").addEventListener("click",closeStock);
   $("#sSave").addEventListener("click",saveStock);
