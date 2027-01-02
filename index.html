@@ -769,6 +769,18 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     var n=Math.round(a/ps*100)/100;
     return pl(n,"Packung","Packungen")+" à "+fmt(ps);
   }
+  var stockUnitTouched=false;
+  // Packung steht zuerst, sobald die Zutat einen bekannten Packungsinhalt hat
+  function refreshPackOption(){
+    var name=$("#sName").value.trim(), ing=name?ingMap()[keyOf(name)]:null, sel=$("#sUnit");
+    var opt=null;[].forEach.call(sel.options,function(o){if(o.value==="Packung")opt=o});
+    if(!opt)return;
+    if(ing&&ing.packSize>0){
+      var w=ing.unit==="kg"?"g":ing.unit==="l"?"ml":"Stück";
+      opt.textContent="Packung (à "+fmt(ing.packSize)+" "+w+")";
+    } else opt.textContent="Packung";
+    return ing&&ing.packSize>0;
+  }
   function updateStockHint(){
     var name=$("#sName").value.trim(), u=$("#sUnit").value, a=num($("#sAmount").value), el=$("#sPackHint");
     var base=u==="Packung"?null:(u==="kg"?"g":u==="l"?"ml":u);
@@ -791,8 +803,8 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       :"Wenn deine Inventur fertig ist, trage hier das Datum ein. Danach kannst du beim Laden einer Preisdatei die gekauften Artikel in den Vorrat buchen. Ohne Datum wird nichts gebucht.";
     var list=state.stock.ing.slice().sort(function(a,b){return cmpName(a.n,b.n)});
     $("#stockIng").innerHTML=list.length?list.map(function(x){
-      return '<article class="meal"><div><h3>'+esc(x.n)+'</h3><p class="sub cost">'+esc(unitAmount(x.a,x.u))+'</p>'+stockPackLine(x)+'</div>'
-        +'<div class="btns"><button class="btn small" data-act="editStock" data-id="'+esc(x.id)+'" type="button">Bearbeiten</button>'
+      return '<article class="meal"><div><h3>'+esc(x.n)+'</h3><p class="sub cost">'+esc(stockMainText(x))+'</p>'+stockSubLine(x)+'</div>'
+        +'<div class="btns">'+stockStep(x)+'<button class="btn small" data-act="editStock" data-id="'+esc(x.id)+'" type="button">Bearbeiten</button>'
         +'<button class="btn small danger" data-act="delStock" data-id="'+esc(x.id)+'" type="button">Löschen</button></div></article>';
     }).join(""):'<div class="empty">Noch nichts im Vorrat. Mit „Zutat hinzufügen“ trägst du ein, was du zuhause hast.</div>';
     var sel=$("#stockMealSel"), cur=sel.value;
@@ -807,6 +819,18 @@ footer .backup.warn{color:var(--warn);font-weight:600}
         +'<div class="step"><button data-act="stockMinus" data-id="'+esc(id)+'" type="button" aria-label="Eins weniger">−</button><span>'+state.stock.meals[id]+'×</span><button data-act="stockPlus" data-id="'+esc(id)+'" type="button" aria-label="Eins mehr">+</button></div></article>';
     }).join(""):'<div class="empty">Noch keine Gerichte im Vorrat.</div>';
   }
+  function stockMainText(x){
+    var ps=stockPackSize(x.n,x.u);
+    return ps?packsText(x.a,ps)+" "+x.u:unitAmount(x.a,x.u);
+  }
+  function stockSubLine(x){
+    var ps=stockPackSize(x.n,x.u); if(!ps)return "";
+    return '<p class="sub">insgesamt '+esc(fmt(x.a)+" "+x.u)+'</p>';
+  }
+  function stockStep(x){
+    var ps=stockPackSize(x.n,x.u); if(!ps)return "";
+    return '<span class="step"><button data-act="stockIngMinus" data-id="'+esc(x.id)+'" type="button" aria-label="Eine Packung weniger">−</button><button data-act="stockIngPlus" data-id="'+esc(x.id)+'" type="button" aria-label="Eine Packung mehr">+</button></span> ';
+  }
   function stockPackLine(x){
     var ps=stockPackSize(x.n,x.u); if(!ps)return "";
     return '<p class="sub">= '+esc(packsText(x.a,ps)+" "+(x.u))+'</p>';
@@ -817,8 +841,11 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     $("#sdTitle").textContent=x?"Vorrat bearbeiten":"Zutat zum Vorrat hinzufügen";
     $("#sName").value=x?x.n:"";
     $("#sAmount").value=x?String(x.a).replace(".",","):"";
-    $("#sUnit").value=x?x.u:"g";
-    $("#sErr").textContent=""; updateStockHint();
+    stockUnitTouched=!!x;
+    var psx=x?stockPackSize(x.n,x.u):0;
+    if(x&&psx){$("#sUnit").value="Packung";$("#sAmount").value=String(Math.round(x.a/psx*100)/100).replace(".",",")}
+    else $("#sUnit").value=x?x.u:"g";
+    $("#sErr").textContent=""; refreshPackOption(); updateStockHint();
     if(sdlg.showModal)sdlg.showModal();else sdlg.setAttribute("open","");
     (x?$("#sAmount"):$("#sName")).focus();
   }
@@ -1056,6 +1083,13 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     }
     else if(act==="dupMeals"){openDupes();return}
     else if(act==="fixMeals"){openFixes();return}
+    else if(act==="stockIngPlus"||act==="stockIngMinus"){
+      state.stock.ing.forEach(function(x){
+        if(x.id!==id)return; var ps=stockPackSize(x.n,x.u); if(!ps)return;
+        x.a=Math.round((x.a+(act==="stockIngPlus"?ps:-ps))*1000)/1000; if(x.a<0)x.a=0;
+      });
+      state.stock.ing=state.stock.ing.filter(function(x){return x.a>0});
+    }
     else if(act==="newStock"){openStock();return}
     else if(act==="editStock"){openStock(id);return}
     else if(act==="delStock"){
@@ -1475,8 +1509,15 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     seed();save();render();
   });
 
-  ["#sName","#sAmount","#sUnit"].forEach(function(s){$(s).addEventListener("input",updateStockHint);$(s).addEventListener("change",updateStockHint)});
-  $("#sUnit").innerHTML=UNITS.map(function(u){return '<option>'+u+'</option>'}).join("");
+  $("#sUnit").innerHTML=UNITS.map(function(u){return '<option value="'+u+'">'+u+'</option>'}).join("");
+  function onStockName(){
+    var has=refreshPackOption();
+    if(has&&!stockUnitTouched&&!editingStock)$("#sUnit").value="Packung";
+    updateStockHint();
+  }
+  $("#sName").addEventListener("input",onStockName);$("#sName").addEventListener("change",onStockName);
+  $("#sUnit").addEventListener("change",function(){stockUnitTouched=true;updateStockHint()});
+  $("#sAmount").addEventListener("input",updateStockHint);
   $("#sCancel").addEventListener("click",closeStock);
   $("#sSave").addEventListener("click",saveStock);
   $("#iPrice").addEventListener("input",function(){syncFromPrice();updateDerived()});
