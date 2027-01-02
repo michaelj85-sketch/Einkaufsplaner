@@ -197,6 +197,10 @@ footer .backup.warn{color:var(--warn);font-weight:600}
           <h3 class="sec" style="margin:0;flex:1">Zutaten im Vorrat</h3>
           <button class="btn primary" data-act="newStock" type="button">Zutat hinzufügen</button>
         </div>
+        <div class="inline" style="margin-bottom:10px">
+          <select id="stockIngSel" aria-label="Zutat aus der Liste"></select>
+          <button class="btn" data-act="addStockIng" type="button">Hinzufügen</button>
+        </div>
         <div class="cards" id="stockIng"></div>
       </div>
       <div>
@@ -208,6 +212,8 @@ footer .backup.warn{color:var(--warn);font-weight:600}
           <button class="btn" data-act="addStockMeal" type="button">Hinzufügen</button>
         </div>
         <div class="cards" id="stockMeals"></div>
+        <div style="margin-top:12px"><button class="btn primary" data-act="fillList" type="button">Fehlendes auf die Einkaufsliste setzen</button>
+        <p class="hint" style="margin-top:6px">Die App nimmt alle Gerichte aus dem Vorrat, rechnet die Zutaten dafür aus, zieht deinen Zutaten-Vorrat ab und setzt den Rest auf die Einkaufsliste. Das Fix-Produkt selbst zählt als vorhanden.</p></div>
       </div>
     </div>
   </section>
@@ -641,11 +647,23 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     $("#pick").innerHTML=n?out:'<div class="empty">Kein Gericht gefunden.</div>';
   }
 
+  // Das Fix-Produkt eines Gerichts: 1 Packung einer Zutat, die so heißt wie das Gericht
+  function isFixItem(m,it){
+    if(it.u!=="Packung")return false;
+    var ln=looseName(it.n), lm=looseName(m.name);
+    return ln.length>=6&&(ln===lm||lm.indexOf(ln)===0);
+  }
+  function fixItemOf(m){var r=null;m.items.forEach(function(it){if(!r&&isFixItem(m,it))r=it});return r}
   function shoppingItems(ims){
     var mult=[];
     state.meals.forEach(function(m){
       var q=state.qty[m.id]||0; if(!q) return;
-      m.items.forEach(function(it){mult.push({n:it.n,a:it.a*q,u:it.u,from:m.name})});
+      var st=state.stock.meals[m.id]||0;
+      m.items.forEach(function(it){
+        // Gerichte im Vorrat: das Fix-Produkt ist schon da, die übrigen Zutaten werden gebraucht
+        var k=isFixItem(m,it)?Math.max(0,q-st):q;
+        if(k>0)mult.push({n:it.n,a:it.a*k,u:it.u,from:m.name});
+      });
     });
     return toParts(mult,1,ims);
   }
@@ -677,7 +695,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     return {r:r,covered:covered,unmatched:unmatched};
   }
   function shoppingModel(ims){
-    var needs=shoppingItems(ims), sm=stockParts(ims), buy=[], covered=[], fixes=[];
+    var needs=shoppingItems(ims), sm=stockParts(ims), buy=[], covered=[], fixes=[], fixCov=[];
     needs.forEach(function(e){
       var st=sm[e.key];
       if(!st){buy.push({e:e,r:e,s:null,unmatched:false});return}
@@ -689,10 +707,15 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     covered.sort(function(a,b){return cmpName(a.e.name,b.e.name)});
     state.meals.forEach(function(m){
       var q=state.qty[m.id]||0, st=state.stock.meals[m.id]||0;
-      if(q>0&&st>0)fixes.push({m:m,q:q,st:st,buy:Math.max(0,q-st)});
+      if(q>0&&st>0){
+        var fi=fixItemOf(m);
+        if(fi)fixCov.push({m:m,fix:fi.n,have:Math.min(q,st),q:q});
+        else fixes.push({m:m,q:q,st:st,buy:Math.max(0,q-st)});
+      }
     });
     fixes.sort(function(a,b){return cmpName(a.m.name,b.m.name)});
-    return {buy:buy,covered:covered,fixes:fixes};
+    fixCov.sort(function(a,b){return cmpName(a.m.name,b.m.name)});
+    return {buy:buy,covered:covered,fixes:fixes,fixCov:fixCov};
   }
 
   function renderList(){
@@ -700,7 +723,7 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     var cnt=0; state.meals.forEach(function(m){cnt+=state.qty[m.id]||0});
     var hasStock=state.stock.ing.length>0||md.fixes.length>0;
     $("#listSummary").textContent=cnt?(cnt+" "+(cnt===1?"Gericht":"Gerichte")+" ausgewählt"+(hasStock?", Vorrat berücksichtigt":"")):"";
-    if(!md.buy.length&&!md.covered.length&&!md.fixes.length){
+    if(!md.buy.length&&!md.covered.length&&!md.fixes.length&&!md.fixCov.length){
       $("#list").innerHTML='<div class="empty">Wähle links Gerichte aus, dann erscheint hier deine Einkaufsliste.</div>';
       return;
     }
@@ -738,8 +761,11 @@ footer .backup.warn{color:var(--warn);font-weight:600}
       });
       html+='</ul>';
     }
-    if(md.covered.length){
+    if(md.covered.length||md.fixCov.length){
       html+='<h3 class="gh">Reicht aus dem Vorrat</h3><ul class="items">';
+      md.fixCov.forEach(function(f){
+        html+='<li><div class="cov">'+esc(f.fix)+' (für '+esc(f.m.name)+')<span class="from">'+f.have+' von '+f.q+' Packungen vorrätig'+(f.have<f.q?', der Rest steht oben':'')+'</span></div></li>';
+      });
       md.covered.forEach(function(x){
         html+='<li><div class="cov">'+esc(x.e.name)+'<span class="from">benötigt '+esc(amountText(x.e))+', '+esc(amountText(x.s))+' vorrätig</span></div></li>';
       });
@@ -807,6 +833,11 @@ footer .backup.warn{color:var(--warn);font-weight:600}
         +'<div class="btns">'+stockStep(x)+'<button class="btn small" data-act="editStock" data-id="'+esc(x.id)+'" type="button">Bearbeiten</button>'
         +'<button class="btn small danger" data-act="delStock" data-id="'+esc(x.id)+'" type="button">Löschen</button></div></article>';
     }).join(""):'<div class="empty">Noch nichts im Vorrat. Mit „Zutat hinzufügen“ trägst du ein, was du zuhause hast.</div>';
+    var isel=$("#stockIngSel"), icur=isel.value;
+    isel.innerHTML='<option value="">Zutat wählen …</option>'+state.ingredients.slice().sort(function(a,b){return cmpName(a.name,b.name)}).map(function(i){
+      return '<option value="'+esc(i.name)+'">'+esc(i.name)+'</option>';
+    }).join("");
+    if(icur)isel.value=icur;
     var sel=$("#stockMealSel"), cur=sel.value;
     sel.innerHTML=state.meals.slice().sort(function(a,b){return cmpName(a.name,b.name)}).map(function(m){
       return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>';
@@ -827,25 +858,32 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     var ps=stockPackSize(x.n,x.u); if(!ps)return "";
     return '<p class="sub">insgesamt '+esc(fmt(x.a)+" "+x.u)+'</p>';
   }
+  function stockStepSize(x){
+    var ps=stockPackSize(x.n,x.u); if(ps)return ps;
+    return (x.u==="Stück"||x.u==="Packung"||x.u==="Portion")?1:0;
+  }
   function stockStep(x){
-    var ps=stockPackSize(x.n,x.u); if(!ps)return "";
-    return '<span class="step"><button data-act="stockIngMinus" data-id="'+esc(x.id)+'" type="button" aria-label="Eine Packung weniger">−</button><button data-act="stockIngPlus" data-id="'+esc(x.id)+'" type="button" aria-label="Eine Packung mehr">+</button></span> ';
+    var ps=stockStepSize(x); if(!ps)return "";
+    var w=stockPackSize(x.n,x.u)?"Eine Packung":"Eins";
+    return '<span class="step"><button data-act="stockIngMinus" data-id="'+esc(x.id)+'" type="button" aria-label="'+w+' weniger">−</button><button data-act="stockIngPlus" data-id="'+esc(x.id)+'" type="button" aria-label="'+w+' mehr">+</button></span> ';
   }
   function stockPackLine(x){
     var ps=stockPackSize(x.n,x.u); if(!ps)return "";
     return '<p class="sub">= '+esc(packsText(x.a,ps)+" "+(x.u))+'</p>';
   }
-  function openStock(id){
+  function openStock(id,preName){
     editingStock=id||null;
     var x=null; state.stock.ing.forEach(function(i){if(i.id===id)x=i});
     $("#sdTitle").textContent=x?"Vorrat bearbeiten":"Zutat zum Vorrat hinzufügen";
-    $("#sName").value=x?x.n:"";
+    $("#sName").value=x?x.n:(preName||"");
     $("#sAmount").value=x?String(x.a).replace(".",","):"";
     stockUnitTouched=!!x;
     var psx=x?stockPackSize(x.n,x.u):0;
     if(x&&psx){$("#sUnit").value="Packung";$("#sAmount").value=String(Math.round(x.a/psx*100)/100).replace(".",",")}
     else $("#sUnit").value=x?x.u:"g";
-    $("#sErr").textContent=""; refreshPackOption(); updateStockHint();
+    $("#sErr").textContent=""; refreshPackOption();
+    if(!x&&preName&&refreshPackOption())$("#sUnit").value="Packung";
+    updateStockHint();
     if(sdlg.showModal)sdlg.showModal();else sdlg.setAttribute("open","");
     (x?$("#sAmount"):$("#sName")).focus();
   }
@@ -1085,10 +1123,23 @@ footer .backup.warn{color:var(--warn);font-weight:600}
     else if(act==="fixMeals"){openFixes();return}
     else if(act==="stockIngPlus"||act==="stockIngMinus"){
       state.stock.ing.forEach(function(x){
-        if(x.id!==id)return; var ps=stockPackSize(x.n,x.u); if(!ps)return;
+        if(x.id!==id)return; var ps=stockStepSize(x); if(!ps)return;
         x.a=Math.round((x.a+(act==="stockIngPlus"?ps:-ps))*1000)/1000; if(x.a<0)x.a=0;
       });
       state.stock.ing=state.stock.ing.filter(function(x){return x.a>0});
+    }
+    else if(act==="addStockIng"){
+      var pn=$("#stockIngSel").value; if(!pn){alert("Wähle zuerst eine Zutat aus der Liste.");return}
+      openStock(null,pn);return;
+    }
+    else if(act==="fillList"){
+      var n=0, names=[];
+      state.meals.forEach(function(m){
+        var st=state.stock.meals[m.id]||0; if(st>0){state.qty[m.id]=Math.max(state.qty[m.id]||0,st);n++}
+      });
+      if(!n){alert("Im Vorrat stehen noch keine Gerichte. Trage sie rechts unter „Gerichte im Vorrat“ ein.");return}
+      save();setTab("shop");render();
+      return;
     }
     else if(act==="newStock"){openStock();return}
     else if(act==="editStock"){openStock(id);return}
